@@ -1,7 +1,12 @@
 """Offline self-tests (no network). Run: python -m unittest discover tests"""
+import io
+import tempfile
 import unittest
+from contextlib import redirect_stderr
+from datetime import date
+from pathlib import Path
 
-from ionosphere_x import fetch, poll, process
+from ionosphere_x import fetch, history, poll, process
 
 
 def plane(**kw):
@@ -31,6 +36,63 @@ class GpsHealth(unittest.TestCase):
         self.assertEqual((s["planes"], s["degraded"], s["share"]), (2, 1, 0.5))
         self.assertEqual(s["bad"][0]["nic"], 0)
         self.assertIsNone(process.summarize_region([])["share"])
+
+
+class Neighbors(unittest.TestCase):
+    def test_distance_nm(self):
+        self.assertAlmostEqual(process.distance_nm(plane(lat=0, lon=0), plane(lat=1, lon=0)), 60, delta=0.1)
+        self.assertAlmostEqual(process.distance_nm(plane(lat=60, lon=0), plane(lat=60, lon=1)), 30, delta=0.1)
+
+    def test_drop_labels(self):
+        cluster = [plane(hex=f"c{i}", lat=1 + i / 10, nic=0) for i in range(3)]  # 3 low planes, 6 nm apart
+        lone = plane(hex="lone", lat=5, nic=0)
+        healthy = [plane(hex=f"h{i}", lat=5 + i / 10) for i in range(1, 4)]
+        far = plane(hex="far", lat=30, nic=0)
+        everyone = cluster + [lone] + healthy + [far]
+        self.assertEqual(process.drop_label(cluster[0], everyone), "shared")
+        self.assertEqual(process.drop_label(lone, everyone), "lone")
+        self.assertEqual(process.drop_label(far, everyone), "no neighbors")
+
+    def test_summary_confirms_shared_drops_and_skips_equipment(self):
+        cluster = [plane(hex=f"c{i}", lat=1 + i / 10, nic=0, flight="TEST1") for i in range(3)]
+        s = process.summarize_region(cluster + [plane(hex="ok", lat=1.05)], equipment={"c0"})
+        self.assertEqual((s["degraded"], s["confirmed"], s["equipment"]), (3, 2, 1))
+        self.assertEqual([r.get("drop") for r in s["rows"]], ["shared", "shared", "shared", None])
+        self.assertNotIn("flight", s["rows"][0])  # no call signs in the diary
+        self.assertEqual(s["bad"][0]["flight"], "TEST1")  # ...but the live report still shows them
+
+
+class Baseline(unittest.TestCase):
+    @staticmethod
+    def snap(*planes):
+        return {"planes": list(planes)}
+
+    def test_equipment_needs_repeated_lone_drops(self):
+        snaps = [
+            self.snap({"hex": "box", "drop": "lone"}, {"hex": "route", "drop": "shared"}, {"hex": "new", "drop": "lone"}),
+            self.snap({"hex": "box", "drop": "lone"}, {"hex": "route", "drop": "shared"}, {"hex": "new", "drop": "lone"}),
+            self.snap({"hex": "box", "drop": "lone"}, {"hex": "route", "drop": "shared"}),
+            self.snap({"hex": "box", "drop": "lone"}, {"hex": "route", "drop": "shared"}, {"hex": "fine"}),
+            self.snap({"hex": "box"}, {"hex": "fine"}, {"hex": "fine"}),  # box fine once: 4/5 = 80% still counts
+        ]
+        # route: always low but neighbors low too (jamming), new: only 2 sightings, fine: never low
+        self.assertEqual(process.equipment_hexes(snaps), {"box"})
+
+
+class Diary(unittest.TestCase):
+    def test_save_and_load_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            today = {"time": "2026-12-15T23:51:00Z", "region": "Test", "planes": [{"hex": "abc123", "nic": 0}]}
+            history.save(today, folder)
+            history.save({**today, "time": "2026-12-01T00:00:00Z"}, folder)  # too old for a 7-day window
+            with open(folder / "2026-12-15.jsonl", "ab") as f:
+                f.write(b'{"cut off mid-wri')  # a crash mid-write
+            history.save({**today, "region": "After crash"}, folder)
+            with redirect_stderr(io.StringIO()) as err:
+                loaded = list(history.load(7, folder, today=date(2026, 12, 15)))
+            self.assertEqual([s["region"] for s in loaded], ["Test", "After crash"])
+            self.assertIn("2026-12-15.jsonl:2", err.getvalue())
 
 
 class SpaceWeather(unittest.TestCase):

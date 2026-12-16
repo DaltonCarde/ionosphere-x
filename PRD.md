@@ -23,7 +23,7 @@ A local-first, open-source tool that:
 | Source | What | Limit |
 |--------|------|-------|
 | adsb.lol `/v2/point/{lat}/{lon}/{nm}` | Live aircraft within 250 nm, including `nic`, `nac_p`, `type`, `seen_pos` | 500 requests/day keyless; `429` + `Retry-After` when over |
-| adsb.lol daily archive (ODbL) | Whole-day history | For baselines later; size not yet checked |
+| adsb.lol daily archive (ODbL) | Whole-day history, GitHub releases `adsblol/globe_history_YYYY` | About 3.3 GB a day (checked Dec 2026): not used; baselines come from our own diary |
 | NOAA SWPC `json/goes/primary/xrays-1-day.json` | X-ray flux each minute | None stated |
 | NOAA SWPC `products/noaa-planetary-k-index.json` | Kp every 3 hours | None stated |
 
@@ -40,24 +40,28 @@ A local-first, open-source tool that:
 | Low readings across the daylit side during an M/X flare | Solar (flare) |
 | Low readings at high latitudes while Kp >= 6 | Geomagnetic (aurora zone) |
 
-## Baseline filtering (Phase 2)
-- Keep each aircraft's (`hex`) recent `NIC`/`NACp` history. A plane that is always low is equipment, not an event.
-- Compare each plane with others within about 50 nm at the same time. A drop counts when a plane falls below its own normal and its neighbors drop too.
+## Baseline filtering (Phase 2, built)
+- **Diary:** every poll appends one JSON line per region to `data/YYYY-MM-DD.jsonl`: time, X-ray class, Kp, and each usable plane's `hex`, position, altitude, `nic`, `nac_p` (no call signs). Roughly 30 KB a poll at night, a few MB a day.
+- **Neighbor label** (same poll, within 50 nm) for each degraded plane: **shared** if at least 2 neighbors are degraded too, **lone** if not, **no neighbors** if fewer than 2 planes are nearby (a coverage gap).
+- **Equipment:** over the last 7 days, a plane with at least 3 sightings that was *lone*-low in at least 80% of them. "Low while everyone nearby is fine" is a broken box; "low while everyone nearby is low" (a daily route through jamming) never counts.
+- **Confirmed** = shared drops from planes not on the equipment list. This is the number Phase 3 will classify.
+- Known limit: a neighbor that is itself a known equipment plane still counts as low. It only matters if two broken boxes fly within 50 nm of a third low plane.
 
 ## Architecture
 ```
 ionosphere_x/
   fetch.py     internet only: adsb.lol + NOAA, quota-aware
   process.py   pure functions: usable, degraded, region summary, flare class
-  poll.py      command line: regions, quota budget, text report
+  history.py   the diary: save/load data/YYYY-MM-DD.jsonl
+  poll.py      command line: regions, quota budget, text report, saves the diary
 tests/         offline tests (no network)
-data/          saved snapshots (Phase 2, git-ignored)
+data/          the diary (git-ignored)
 web/           local map (Phase 4)
 ```
 
 ## Phases
-1. **Poller + report** (done in the prototype)
-2. **History:** save snapshots, per-plane baselines, neighbor comparison
+1. **Poller + report** (done)
+2. **History:** save snapshots, per-plane baselines, neighbor comparison (done)
 3. **Classifier:** the table above, with an event log
 4. **Map:** local web page, heatmap grid, live alerts
 
@@ -72,5 +76,6 @@ web/           local map (Phase 4)
 - **Rare solar effects:** aircraft GPS rarely degrades from space weather, so the solar label may stay empty for months.
 
 ## Open questions
-- Is the daily archive small enough to build baselines from?
+- ~~Is the daily archive small enough to build baselines from?~~ No: about 3.3 GB a day for the whole world. Our own diary is enough.
+- Are 50 nm and 2 neighbors right? Revisit once a week of diary exists.
 - Should the map be a static HTML file or a small local server?
