@@ -13,7 +13,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from ionosphere_x import fetch, history, poll, regions, webmap
+from ionosphere_x import demo, fetch, history, poll, regions, webmap
 
 REGIONS = [("Black Sea", 44.0, 34.0, "interference hotspot"), ("Central Florida", 28.5, -81.4, "quiet control")]
 
@@ -96,6 +96,32 @@ class Page(unittest.TestCase):
         land = json.loads((webmap.WEB_DIR / "land.json").read_text(encoding="utf-8"))
         self.assertGreater(len(land), 100)
         self.assertTrue(all(-180 <= lon <= 180 and -90 <= lat <= 90 for ring in land for lon, lat in ring))
+
+
+class Demo(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.snaps, cls.events = demo.simulate()
+
+    def labels(self, region):
+        return {e["label"] for e in self.events if e["region"] == region}
+
+    def test_demo_tells_the_jamming_and_flare_story(self):
+        self.assertIn("Localized Interference", self.labels("Black Sea"))
+        flare = {e["region"] for e in self.events if e["label"] == "Solar Flare"}
+        self.assertIn("Central Europe", flare)
+        self.assertNotIn("Central Florida", flare)  # 11:00 UTC is night in Florida: the flare can't reach it
+        self.assertNotIn("Alaska", flare)
+
+    def test_demo_is_the_same_every_time(self):
+        self.assertEqual(demo.simulate()[1], self.events)
+
+    def test_demo_map_is_marked_simulated_and_leaves_the_real_map_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = webmap.write_map(Path(tmp), simulated=True)
+            self.assertEqual(out.name, "demo_map.html")
+            self.assertFalse((Path(tmp) / webmap.MAP_FILE).exists())
+            self.assertIn("Simulated demo data, not real observations", out.read_text(encoding="utf-8"))
 
 
 class NoInternet(unittest.TestCase):

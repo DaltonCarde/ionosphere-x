@@ -6,6 +6,10 @@ Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp
 
 > Status: Phase 4. Poller, diary, per-plane baselines, neighbor checks, classifier and an offline map all work. See [PRD.md](PRD.md).
 
+![Ionosphere-X map: world heatmap with region labels, a region table, and an event timeline showing Black Sea jamming and an M2.7 solar flare](docs/demo.png)
+
+*The map, built from **simulated** demo data (`python -m ionosphere_x.webmap --demo`): a day of Black Sea jamming plus an M2.7 solar flare at 11:00 UTC. The flare is labeled only in sunlit regions; Florida and Alaska, in darkness, stay Normal.*
+
 ## Quick start
 
 Needs Python 3.10+. No extra packages.
@@ -14,7 +18,8 @@ Needs Python 3.10+. No extra packages.
 python -m ionosphere_x.poll            # one snapshot of every region (also saved to data/)
 python -m ionosphere_x.poll --every 30 # keep going, one snapshot every 30 minutes
 python -m ionosphere_x.webmap          # rebuild data/map.html by hand (polls do it for you)
-python -m unittest discover tests      # offline self-tests
+python -m ionosphere_x.webmap --demo   # data/demo_map.html from simulated data, no polling needed
+python -m unittest discover tests      # offline self-tests (GitHub Actions runs them on every push)
 ```
 
 An adsb.lol key is optional. If you have one, put it in the `ADSBLOL_API_KEY` environment variable, never in code.
@@ -63,6 +68,8 @@ Open `data/map.html` in any browser (double-click it). It is one self-contained 
 - **Views and time:** a World view plus one zoom button per region; a time slider, a 6 h / 24 h / 7 day window, and Play (hidden if your system asks for reduced motion). Hover or tap for the numbers.
 - **Event timeline:** the X-ray peak and Kp over time, then one row per region with a colored block for every event in `data/events.jsonl`. Click a block to jump the map there.
 - **Privacy:** the page only holds squares and region totals, never plane ids or call signs.
+- **Links:** add `#view=Black+Sea&win=24&hour=2026-03-20T11` to the file's address to open a region, window and hour directly.
+- **Demo:** `--demo` writes `data/demo_map.html` from `ionosphere_x/demo.py`: made-up planes that go through the real neighbor check and classifier, with a banner saying the data is simulated.
 
 ## Watched regions
 

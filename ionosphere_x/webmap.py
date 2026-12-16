@@ -1,10 +1,12 @@
 """Phase 4: build data/map.html, one offline page with a GPS-health heatmap and an event timeline.
 
-    python -m ionosphere_x.webmap     rebuild the map from data/ (uses no internet at all)
+    python -m ionosphere_x.webmap          rebuild the map from data/ (uses no internet at all)
+    python -m ionosphere_x.webmap --demo   write data/demo_map.html from simulated data (see demo.py)
 
 This module only reads data/ and web/. It never imports fetch.py, so building or viewing
 the map costs no adsb.lol requests. poll.py rebuilds the map after every poll.
 """
+import argparse
 import json
 import math
 import os
@@ -12,11 +14,13 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from ionosphere_x import history
+from ionosphere_x import demo, history
 from ionosphere_x.regions import RADIUS_NM, REGIONS
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 MAP_FILE = "map.html"
+DEMO_FILE = "demo_map.html"
+DEMO_NOTICE = "Simulated demo data, not real observations: one day with Black Sea jamming and an M2.7 solar flare."
 CELL_DEG = 1  # heatmap squares are 1 degree on a side
 MIN_PLANES = 5  # fewer planes than this in a square: a coverage gap, not a clean sky
 HOUR_FMT = "%Y-%m-%dT%H"
@@ -88,24 +92,30 @@ def render(data, land, template):
     return template.replace("/*LAND*/null", _js(land)).replace("/*DATA*/null", _js(data))
 
 
-def write_map(data_dir=history.DATA_DIR, web_dir=WEB_DIR, now=None):
-    """Build data_dir/map.html from the last week of diary and return its path."""
+def write_map(data_dir=history.DATA_DIR, web_dir=WEB_DIR, now=None, simulated=False):
+    """Build data_dir/map.html from the last week of diary (or demo_map.html from simulated data); return its path."""
     now = now or datetime.now(timezone.utc)
-    data = build_data(history.load(today=now.date(), data_dir=data_dir), history.load_events(data_dir),
-                      built=f"{now:%Y-%m-%d %H:%M} UTC")
+    if simulated:
+        data = {**build_data(*demo.simulate(), built=f"{now:%Y-%m-%d %H:%M} UTC"), "notice": DEMO_NOTICE}
+    else:
+        data = build_data(history.load(today=now.date(), data_dir=data_dir), history.load_events(data_dir),
+                          built=f"{now:%Y-%m-%d %H:%M} UTC")
     land = json.loads((web_dir / "land.json").read_text(encoding="utf-8"))
     html = render(data, land, (web_dir / "template.html").read_text(encoding="utf-8"))
     data_dir.mkdir(exist_ok=True)
-    out = data_dir / MAP_FILE
+    out = data_dir / (DEMO_FILE if simulated else MAP_FILE)
     tmp = out.with_suffix(".tmp")
     tmp.write_text(html, encoding="utf-8")
     os.replace(tmp, out)  # swap in whole: a page reloading mid-build never sees half a file
     return out
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--demo", action="store_true", help="build data/demo_map.html from simulated data")
+    args = parser.parse_args(argv)
     try:
-        path = write_map()
+        path = write_map(simulated=args.demo)
     except Exception as err:  # e.g. a hand-edited diary line: say what broke instead of a traceback
         print(f"Could not build the map: {err!r}", file=sys.stderr)
         return 1

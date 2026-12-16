@@ -66,8 +66,10 @@ ionosphere_x/
   history.py   the diary: save/load data/YYYY-MM-DD.jsonl, append/read data/events.jsonl
   regions.py   the watched regions (no network code, so the map can use them)
   webmap.py    builds data/map.html from the diary; never imports fetch.py
+  demo.py      simulated day (Black Sea jamming + M2.7 flare) for --demo
   poll.py      command line: regions, quota budget, text report with labels, saves the diary
-tests/         offline tests (no network)
+tests/         offline tests (no network); run by .github/workflows/tests.yml on every push
+docs/          demo.png, the README screenshot of the demo map
 data/          the diary, events.jsonl and map.html (git-ignored)
 web/           template.html (the map page) and land.json (Natural Earth outline)
 ```
@@ -77,6 +79,7 @@ web/           template.html (the map page) and land.json (Natural Earth outline
 2. **History:** save snapshots, per-plane baselines, neighbor comparison (done)
 3. **Classifier:** the table above, with an event log (done)
 4. **Map:** local web page, heatmap grid, live alerts (done)
+5. **Publish-ready:** GitHub Actions runs the tests on Python 3.10 and 3.12; `--demo` map and README screenshot (done)
 
 ## Map (Phase 4, built)
 - **One offline file:** `python -m ionosphere_x.webmap` (and every poll) writes `data/map.html` with the data, the land outline and the code inside. It is swapped in whole, so a reloading page never sees half a file.

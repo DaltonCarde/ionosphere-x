@@ -16,6 +16,7 @@ header, main, footer { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
 h1 { font-size: 1.35rem; margin: 18px 0 2px; }
 h2 { font-size: 1.05rem; margin: 22px 0 8px; }
 .sub, .note { color: var(--muted); margin: 0 0 10px; }
+.notice { margin: 6px 0; padding: 6px 10px; border: 1px solid #d29922; border-radius: 6px; color: #f2cc60; background: #2b2111; }
 .note { font-size: 13px; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -62,6 +63,7 @@ footer { color: var(--muted); font-size: 12px; padding-top: 12px; padding-bottom
 <body>
 <header>
   <h1>Ionosphere-X: aircraft GPS health</h1>
+  <p class="notice" id="notice" hidden></p>
   <p class="sub" id="built"></p>
 </header>
 <main>
@@ -136,6 +138,7 @@ const state = { view: "World", hour: Math.max(N - 1, 0), win: 24, timer: null };
 const saved = new URLSearchParams(location.hash.slice(1));  // the page reloads every 5 min: keep the view
 if (DATA.regions.some((r) => r.name === saved.get("view"))) state.view = saved.get("view");
 if (["6", "24", "168"].includes(saved.get("win"))) state.win = Number(saved.get("win"));
+if (hours.includes(saved.get("hour"))) state.hour = hours.indexOf(saved.get("hour"));  // e.g. #hour=2026-03-20T11
 
 function el(tag, text, attrs) {
   const node = document.createElement(tag);
@@ -375,6 +378,7 @@ function update() {
 $("built").textContent = `Map built ${DATA.built} from ${DATA.polls.length} saved polls`
   + (N ? ` (${hourText(0)} to ${hourText(N - 1)}).` : ". No diary yet.");
 $("min-planes").textContent = DATA.min_planes;
+if (DATA.notice) { $("notice").textContent = DATA.notice; $("notice").hidden = false; }
 $("hour").max = Math.max(N - 1, 0);
 $("window").value = String(state.win);
 $("hour").addEventListener("input", (e) => { state.hour = Number(e.target.value); update(); });
