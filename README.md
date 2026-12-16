@@ -1,20 +1,20 @@
 # Ionosphere-X
 
+![Ionosphere-X with its globe showing the simulated solar flare at 11 UTC](docs/banner.png)
+
 [![tests](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml/badge.svg)](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml)
 
-![Ionosphere-X: Jamming, or the sun? GPS health of the world's airspace, lined up against space weather](docs/banner.png)
+**Jamming, or the sun?** Ionosphere-X compares aircraft GPS quality with space weather to help explain where and when degraded signals appear.
 
-**Live GPS-health radar for the world's airspace, lined up against space weather.**
+Aircraft broadcast how confident they are in their navigation solution. Ionosphere-X checks those reports against each aircraft’s history, nearby aircraft and NOAA space weather. It groups the results by region so you can follow a change from a single hour to a full week.
 
-Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Then it labels each region **Solar Flare**, **Geomagnetic Storm**, **Localized Interference** or **Normal**.
+**[Explore the simulated demo](https://daltoncarde.github.io/ionosphere-x/)** · [How it works](#how-it-works) · [Reading the dashboard](#the-map)
 
-> Status: Phase 4. Poller, diary, per-plane baselines, neighbor checks, classifier and an offline map all work. See [PRD.md](PRD.md).
+![Black Sea regional map and hourly timeline during the simulated solar flare](docs/demo.png)
 
-![Ionosphere-X map: a status strip, a world heatmap with the night side shaded, a region list, and an event timeline showing Black Sea jamming and an M2.7 solar flare](docs/demo.png)
+*The demo uses simulated data. At 11 UTC, four sunlit regions are flagged during an M2.7 flare. The Black Sea also shows local interference at other hours.*
 
-*The map, built from **simulated** demo data (`python -m ionosphere_x.webmap --demo`): a day of Black Sea jamming plus an M2.7 solar flare at 11:00 UTC. The flare is labeled only in sunlit regions; Florida and Alaska, in darkness, stay Normal.*
-
-**[Try the live demo map in your browser](https://daltoncarde.github.io/ionosphere-x/)**: the same simulated day, nothing to install.
+> Phase 4 includes the poller, diary, per-aircraft baselines, neighbor checks, classifier and offline dashboard. See [PRD.md](PRD.md).
 
 ## Quick start
 
@@ -40,7 +40,7 @@ An adsb.lol key is optional. If you have one, put it in the `ADSBLOL_API_KEY` en
 | Diary | `ionosphere_x/history.py` | Appends each region snapshot to `data/YYYY-MM-DD.jsonl` (git-ignored; no call signs) and reads the last 7 days back |
 | Classifier | `ionosphere_x/classify.py` | Labels each region from its confirmed drops, the 30-minute peak X-ray, Kp, whether the sun is up there, and what the other regions show (rules below) |
 | Output | `ionosphere_x/poll.py` | Polls each region, prints a report, saves the diary and `data/events.jsonl` (every non-Normal label), rebuilds the map, and stays inside the free daily quota |
-| Map | `ionosphere_x/webmap.py` + `web/template.html` | Turns the last 7 days of diary into `data/map.html`: one offline page with the heatmap and the event timeline |
+| Map | `ionosphere_x/webmap.py` + `web/template.html` | Turns the last 7 days of diary into `data/map.html`: one offline page with Globe, Map and Analytics |
 
 ## Reading the report
 
@@ -68,23 +68,45 @@ The *not a jamming hotspot* check matters: the Black Sea and Eastern Mediterrane
 
 ## The map
 
-Open `data/map.html` in any browser (double-click it). It is one self-contained file: no server, no map tiles, no outside scripts, and **no adsb.lol requests**. The map code never loads the fetcher, and a test builds the map with the network switched off. Every poll rebuilds it, and an open page reloads itself every 5 minutes.
+Open `data/map.html` in a browser. The entire dashboard runs from this one file, including the Earth imagery, region data and charts. Opening it makes no requests to adsb.lol: the map code never loads the fetcher, and a test builds the map with the network switched off. Every poll rebuilds it.
 
-![Zoomed in on the Black Sea: see-through red squares over the coastline, cities such as Odesa, Sevastopol and Istanbul, sea names, a 100 nm scale bar and latitude/longitude at the edges](docs/zoom.png)
+The simulated version opens from `data/demo_map.html`. `--demo` builds it from `ionosphere_x/demo.py`: made-up planes that go through the real neighbor check and classifier, with a label saying the data is simulated.
 
-*Click a region to zoom in (simulated demo data shown).*
+### Globe
 
-- **At a glance:** one sentence names the worst flagged region, and a strip shows the X-ray class, Kp, regions flagged and the degraded share at the selected hour.
-- **Heatmap:** 1-degree squares stepping from gray to red by the share of degraded sightings. Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label, and flagged ones pulse.
-- **Night side:** the half of the Earth in darkness at the selected hour is shaded with a soft twilight edge, and the point under the sun is marked with a dashed path for the next 6 hours, so you can see why a flare only hits sunlit regions and which ones it will reach next.
-- **Causes:** a card splits the degraded sightings in the window by the label their region had at that poll (solar flare, local interference, storm, no event), with planes on the equipment list counted apart. A link jumps to the worst hour in the window.
-- **Views and time:** a World view framed to fit the watched regions (when the sun is outside the frame, its marker waits at the nearer edge) plus one zoom button per region (zoomed in, the squares turn see-through with the coastline drawn over them, and the map shows the region name, big cities, seas, a scale bar and latitude/longitude at the edges); a time slider, a 6 h / 24 h / 7 day window, and Play. A region list beside the map repeats the numbers as text, with each region's usual level over the whole diary and a red "2.1× usual" when the window runs well above it. Hover or tap for details. Pulses, fades and Play switch off if your system asks for reduced motion.
-- **Old data warning:** if the last poll is more than 2 hours old, an amber line says the map is not live, so a stopped poller can't pass for a quiet sky.
-- **Share and keys:** Export PNG saves the map with a caption; Copy summary copies the one-line finding with the X-ray and Kp numbers. Left and Right arrows step one hour, Space plays or pauses, Esc returns to the World view.
-- **Event timeline:** the X-ray peak and Kp over time, then one row per region with a colored block for every event in `data/events.jsonl`. Click a block to jump the map there.
-- **Privacy:** the page only holds squares and region totals, never plane ids or call signs.
-- **Links:** add `#view=Black+Sea&win=24&hour=2026-03-20T11` to the file's address to open a region, window and hour directly.
-- **Demo:** `--demo` writes `data/demo_map.html` from `ionosphere_x/demo.py`: made-up planes that go through the real neighbor check and classifier, with a banner saying the data is simulated.
+Drag the globe to rotate it. Select a pin to inspect a region, or choose **Explore affected regions** to open the flagged region with the highest degraded share. The globe reports the selected hour.
+
+![Globe showing the four sunlit regions flagged during the simulated flare](docs/globe.png)
+
+### World and regional map
+
+Choose **Regions → World map** to compare all watched regions. **This hour** is the percentage of degraded sightings in the selected hour. The adjacent rate covers the available part of the rolling window. For example, at 11 UTC the demo has 12 hours available. In the Black Sea, 72 of 140 sightings degraded that hour (51.4%), compared with 312 of 1,376 across the window (22.7%).
+
+![World overview comparing hourly and rolling percentages for the eight demo regions](docs/world.png)
+
+- **Layers** lets you choose 6 hours, 24 hours or 7 days and toggle the heatmap, labels or night shading. The map shows the hours actually included.
+- Each dot represents a 1° cell. A sighting is one aircraft in one poll. A dashed circle means fewer than five sightings, too few to calculate a reliable rate. Select a cell to see its counts.
+- The region marker reflects the latest available classification in the window. A high degraded share alone does not determine that classification. The amber path tracks where the Sun will be overhead over the next six hours.
+- Select a region to see its trend, the breakdown by cause and the worst hour in the window. Equipment counts are shown separately. Select its pin again for a closer look.
+
+<details><summary>Black Sea close-up</summary>
+
+![Black Sea zoom showing one-degree cells, nearby cities and degraded sightings by cause](docs/zoom.png)
+
+</details>
+
+### Analytics and playback
+
+Use the comparison menu to plot a region against all watched regions. Select a point on the chart to change the hour. **Event timeline** shows X-ray flux, Kp and individual region events. Select an event to open its region and hour.
+
+![Hourly degraded sightings in the Black Sea and across all regions in the simulated demo](docs/analytics.png)
+
+- Use the left and right arrows to step through hours, Space to play or pause, and Escape on the map to return to World view. Reduced motion disables automatic playback and pulses.
+- **Export** saves the current globe, map or comparison chart as a PNG, or copies a text summary. The dashboard contains aggregate sightings and region totals. It omits aircraft IDs and call signs.
+- The demo is labeled **Simulated data**. A diary more than two hours behind shows **Not live**. When you stay at the latest hour, the local diary page reloads every five minutes while idle.
+- A link can select a region and time. For example, append `#view=Black+Sea&win=24&hour=2026-03-20T11` to the demo address.
+
+[View the mobile dashboard](docs/mobile.png)
 
 ## Watched regions
 
@@ -103,6 +125,8 @@ The list lives in [`ionosphere_x/regions.json`](ionosphere_x/regions.json). To w
 - **Aircraft:** [adsb.lol](https://adsb.lol), community-run, data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keyless use is limited to 500 requests a day per IP, so the poller refuses to poll faster than that budget allows.
 - **Space weather:** [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/) JSON feeds (US government, public domain): GOES X-ray flux and the planetary Kp index.
 - **Map outline:** [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain), rounded to 0.01 degree in `web/land.json`. City and sea label positions (about 250 places worldwide, so added regions get names too) are hand-placed in `web/template.html`.
+- **Earth imagery** adapted from NASA Earth Observatory’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) and [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/).
+- **Interface icons** by [Lucide](https://lucide.dev/). License text is embedded in the template.
 
 Coverage depends on volunteer receivers, so a region with few planes is a gap in coverage, not proof that the sky is clean.
 
