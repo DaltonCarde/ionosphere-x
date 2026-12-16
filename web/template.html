@@ -7,132 +7,275 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --muted: #9da7b3; --line: #30363d;
-  --sea: #0b1622; --land: #26303c; --coast: #3b4756; --focus: #58a6ff;
+  /* data-terminal style: cards darker than the ground, colour only on data, every selection a 1px accent line */
+  --ground: #171719; --surface: #131217; --raised: #212023; --border: #222224; --rule: #1b1a1f; --control: #3a3a3e;
+  --text: #ffffff; --muted: #8a8c92; --accent: #4a8ad6;
+  --negative: #e5566f; --warning: #d9a441; --storm: #5cc3d6;
+  --sea: #101014; --land: #28272c; --coast: #3a393f; --night: rgba(0, 0, 0, 0.58); --coast-top: rgba(255, 255, 255, 0.5);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+  --radius-card: 6px; --radius-control: 999px; --gap: 24px; --pad: 32px; --control-height: 34px;
+  /* the page must open offline, so no web font: Public Sans when installed, else the system grotesk */
+  --font: "Public Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
-header, main, footer { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
-h1 { font-size: 1.35rem; margin: 18px 0 2px; }
-h2 { font-size: 1.05rem; margin: 22px 0 8px; }
-.sub, .note { color: var(--muted); margin: 0 0 10px; }
-.notice { margin: 6px 0; padding: 6px 10px; border: 1px solid #d29922; border-radius: 6px; color: #f2cc60; background: #2b2111; }
-.note { font-size: 13px; }
-.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0; }
-.views { display: flex; flex-wrap: wrap; gap: 6px; }
-button, select {
-  font: inherit; font-size: 14px; color: var(--text); background: var(--panel);
-  border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 36px; cursor: pointer;
-}
-button[aria-pressed="true"] { border-color: var(--focus); background: #1c2b3c; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.time { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 320px; }
-.time input { flex: 1 1 160px; min-width: 0; accent-color: var(--focus); }
-#when { font-variant-numeric: tabular-nums; min-width: 11em; }
-#map-wrap { position: relative; }
-#map { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--sea); }
-#tip {
-  position: absolute; display: none; pointer-events: none; white-space: pre-line;
-  background: #000000e0; color: #fff; padding: 6px 8px; border-radius: 6px; font-size: 13px; max-width: 280px;
-}
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; color: var(--muted); font-size: 13px; margin: 8px 0; }
-.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
-.ramp { display: inline-block; width: 110px; height: 10px; border-radius: 3px; vertical-align: middle; margin: 0 5px;
-  background: linear-gradient(90deg, hsl(130 65% 42%), hsl(65 75% 45%), hsl(0 75% 50%)); }
-.gap { border: 1px dashed #8b949e; }
-.panel { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--panel); }
-.row { display: grid; grid-template-columns: 10em minmax(0, 1fr); align-items: center; gap: 8px; min-height: 26px; }
-.row .name { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.track { position: relative; height: 22px; background: var(--bg); border-radius: 4px; }
-.track button { position: absolute; top: 3px; height: 16px; min-height: 0; min-width: 6px; padding: 0; border: 0; border-radius: 3px; }
+html { background: var(--ground); }
+body { margin: 0; font: 13px/1.5 var(--font); color: var(--text); background: var(--ground); }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* shell: no sidebar, one screen; a 48px bar names the product and says how fresh the data is */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  min-height: 48px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.mark { flex: none; }
+.mark .earth { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.mark .shell { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.brand .name { font-weight: 600; font-size: 14px; }
+.brand .scope { color: var(--muted); }
+.stamp { margin: 0; color: var(--muted); }
+.bar-end { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; }
+.pill.small { min-height: 30px; padding: 0 12px; font-size: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* canvas: 32px gutters; at 1440 the grid is (1440 - 2*32) = 1376 = map 952 + gap 24 + list 400 */
+main { padding: 28px var(--pad) 0; max-width: 1680px; margin: 0 auto; display: grid; gap: var(--gap); }
+.title-row h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0; }
+.finding { font-size: 15px; margin: 6px 0 0; max-width: 72ch; }
+.notice { display: inline-block; margin: 10px 0 0; padding: 4px 10px; border-radius: var(--radius-card);
+  background: #2a2416; color: var(--warning); font-size: 12px; }
+
+.scope-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.hour { display: flex; align-items: center; gap: 12px; flex: 1 1 420px; min-width: 0; }
+.hour label { color: var(--muted); }
+.hour input { flex: 1 1 160px; min-width: 0; accent-color: var(--accent); height: var(--control-height); }
+#when { white-space: nowrap; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+.tab { position: relative; background: none; border: 0; padding: 0 10px; min-height: var(--control-height);
+  color: var(--muted); white-space: nowrap; }
+.tab:hover, .tab[aria-pressed="true"] { color: var(--text); }
+.tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 1px; background: var(--accent);
+  transform: scaleX(0); transition: transform 0.18s ease-out; }
+.tab[aria-pressed="true"]::after { transform: scaleX(1); }
+.pill { min-height: var(--control-height); padding: 0 16px; border-radius: var(--radius-control);
+  background: none; border: 1px solid var(--control); }
+.pill[aria-pressed="true"] { border-color: var(--accent); }
+button:active { transform: scale(0.97); }
+
+/* the "now" strip: one container split by 1px dividers, label over value */
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface);
+  border-radius: var(--radius-card); box-shadow: var(--shadow); }
+.kpi { padding: 14px 20px; display: grid; gap: 2px; min-width: 0; }
+.kpi + .kpi { border-left: 1px solid var(--border); }
+.k-label, .k-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-sub.wrap { white-space: normal; }
+.k-value { font-size: 20px; font-weight: 500; line-height: 1.3; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--gap); align-items: start; }
+.side { display: grid; gap: var(--gap); align-content: start; min-width: 0; grid-row: span 2; }  /* beside map and timeline */
+.card { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 20px; min-width: 0; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.card-head h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.meta { color: var(--muted); font-size: 12px; }
+.views { flex-wrap: wrap; margin-bottom: 14px; }
+
+#map-wrap { position: relative; overflow: hidden; border-radius: 4px; }
+#map { display: block; width: 100%; background: var(--sea); }
+.pulse { position: absolute; border: 1.5px solid; border-radius: 50%; pointer-events: none;
+  animation: pulse 2.4s ease-out infinite; }
+@keyframes pulse { from { transform: scale(1); opacity: 0.85; } to { transform: scale(1.8); opacity: 0; } }
+#tip { position: absolute; display: none; pointer-events: none; white-space: pre-line; max-width: 280px; z-index: 2;
+  background: var(--raised); border: 1px solid var(--control); border-radius: var(--radius-card); box-shadow: var(--shadow);
+  padding: 8px 10px; font-size: 12px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.steps { display: inline-flex; gap: 2px; }
+.steps i, .sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.sw.gap { border: 1px dashed var(--muted); }
+.sw.ring { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid; }
+.sw.night { background: #08080a; border: 1px solid var(--coast); }
+.note { color: var(--muted); font-size: 13px; margin: 10px 0 0; max-width: 90ch; }
+
+/* region list beside the map: two-line rows, identity and key figure on line 1 */
+.regions { list-style: none; margin: 0; padding: 0; }
+.regions li + li { border-top: 1px solid var(--rule); }
+.region { position: relative; display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0;
+  padding: 9px 10px; min-height: 54px; border-radius: 4px; }
+.region:hover { outline: 1px solid var(--control); outline-offset: -1px; }
+.region::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--accent);
+  transform: scaleY(0); transition: transform 0.18s ease-out; }
+.region[aria-pressed="true"]::before { transform: scaleY(1); }
+.r-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.r-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-share { margin-left: auto; font-size: 15px; }
+.r-sub { color: var(--muted); font-size: 13px; }
+.tag { flex: none; white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 999px; }
+.dash { color: var(--muted); }
+
+/* causes: a 100% bar with 2px seams, then the legend as a table that carries the numbers */
+.split { display: flex; gap: 2px; height: 10px; margin: 2px 0 12px; }
+.split i { display: block; min-width: 3px; border-radius: 2px; }
+.split i.empty { flex: 1; background: var(--raised); }
+.causes { width: 100%; border-collapse: collapse; }
+.causes td { padding: 5px 0; border-top: 1px solid var(--rule); }
+.causes td:first-child { width: 22px; }
+.causes td.num { text-align: right; padding-left: 12px; }
+.causes .pct { color: var(--muted); width: 4.5em; }
+.sw.equip { border: 1px dashed var(--muted); background: none; }
+.jump { display: block; background: none; border: 0; padding: 0; min-height: 34px; margin-top: 8px; text-align: left;
+  color: var(--accent); }
+.jump:hover { text-decoration: underline; }
+.jump:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+
+/* event timeline */
+.row { display: grid; grid-template-columns: 10em minmax(0, 1fr); align-items: center; gap: 8px; min-height: 28px; }
+.row .name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { position: relative; height: 22px; background: var(--raised); border-radius: 3px; }
+.track button { position: absolute; top: 3px; height: 16px; min-width: 6px; padding: 0; border: 0; border-radius: 2px;
+  transition: transform 0.15s ease-out; }
+.track button:hover { transform: scaleY(1.35); }
 .track canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.spark { height: 40px; }
-.now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--focus); pointer-events: none; }
-.axis { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-left: calc(10em + 8px); }
-.table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
-footer { color: var(--muted); font-size: 12px; padding-top: 12px; padding-bottom: 28px; }
-@media (max-width: 600px) {
+.spark { height: 44px; }
+.now { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
+.axis { position: relative; height: 18px; margin: 6px 0 0 calc(10em + 8px); color: var(--muted); font-size: 11px; }
+.axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+footer { color: var(--muted); font-size: 12px; padding: 28px var(--pad) 32px; max-width: 1680px; margin: 0 auto; }
+
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .side { grid-row: auto; }
+}
+@media (max-width: 640px) {
+  :root { --pad: 16px; --gap: 16px; }
+  main { padding-top: 20px; }
+  .title-row h1 { font-size: 22px; }
+  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { padding: 12px 14px; }
+  .kpi:nth-child(3) { border-left: 0; }
+  .kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .card { padding: 14px; }
+  .tab, .pill { min-height: 44px; }
   .row { grid-template-columns: 6.5em minmax(0, 1fr); }
   .axis { margin-left: calc(6.5em + 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 </style>
 </head>
 <body>
-<header>
-  <h1>Ionosphere-X: aircraft GPS health</h1>
-  <p class="notice" id="notice" hidden></p>
-  <p class="sub" id="built"></p>
+<header class="bar">
+  <div class="brand">
+    <svg class="mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <circle class="earth" cx="12" cy="14" r="5"/><path class="shell" d="M3 14a9 9 0 0 1 18 0"/>
+    </svg>
+    <span class="name">Ionosphere-X</span><span class="scope" id="scope"></span>
+  </div>
+  <div class="bar-end">
+    <p class="stamp" id="built"></p>
+    <div class="actions">
+      <button type="button" class="pill small" id="export" data-label="Export PNG">Export PNG</button>
+      <button type="button" class="pill small" id="copy" data-label="Copy summary">Copy summary</button>
+    </div>
+  </div>
+  <p class="sr" id="status" aria-live="polite"></p>
 </header>
 <main>
-  <section aria-labelledby="map-title">
-    <h2 id="map-title">Heatmap</h2>
-    <div class="controls">
-      <div class="views" role="group" aria-label="Map view" id="views"></div>
+  <div class="title-row">
+    <h1>Aircraft GPS health</h1>
+    <p class="finding" id="finding"></p>
+    <p class="notice" id="notice" hidden></p>
+  </div>
+
+  <div class="scope-row">
+    <div class="hour">
+      <label for="hour">Hour</label>
+      <input type="range" id="hour" min="0" max="0" value="0">
+      <output id="when" for="hour" class="num"></output>
     </div>
-    <div class="controls">
-      <div class="time">
-        <label for="hour">Time</label>
-        <input type="range" id="hour" min="0" max="0" value="0">
-        <output id="when" for="hour"></output>
+    <div class="tabs" role="group" aria-label="Window" id="window">
+      <button type="button" class="tab" data-win="6">6 h</button>
+      <button type="button" class="tab" data-win="24">24 h</button>
+      <button type="button" class="tab" data-win="168">7 days</button>
+    </div>
+    <button type="button" class="pill" id="play" aria-pressed="false" aria-keyshortcuts="Space">Play</button>
+  </div>
+
+  <section class="strip" aria-label="Space weather and GPS at the selected hour">
+    <div class="kpi"><span class="k-label">X-ray peak, 30 min</span><span class="k-value num" id="k-xray"></span><span class="k-sub" id="k-xray-sub"></span></div>
+    <div class="kpi"><span class="k-label">Kp index</span><span class="k-value num" id="k-kp"></span><span class="k-sub">storm at Kp 6</span></div>
+    <div class="kpi"><span class="k-label">Regions flagged</span><span class="k-value num" id="k-flag"></span><span class="k-sub wrap" id="k-flag-sub"></span></div>
+    <div class="kpi"><span class="k-label">Degraded sightings</span><span class="k-value num" id="k-bad"></span><span class="k-sub" id="k-bad-sub"></span></div>
+  </section>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="map-title">
+      <div class="card-head"><h2 id="map-title">Heatmap</h2><span class="meta" id="map-meta"></span></div>
+      <div class="tabs views" role="group" aria-label="Map view" id="views"></div>
+      <div id="map-wrap">
+        <canvas id="map" role="img" aria-label="Map of GPS health squares, the night side and the watched regions; the region list has the same numbers"></canvas>
+        <div id="tip" aria-hidden="true"></div>
       </div>
-      <label>Window
-        <select id="window">
-          <option value="6">last 6 h</option>
-          <option value="24" selected>last 24 h</option>
-          <option value="168">last 7 days</option>
-        </select>
-      </label>
-      <button type="button" id="play" aria-pressed="false">Play</button>
-    </div>
-    <div id="map-wrap">
-      <canvas id="map" role="img" aria-label="Map of GPS health squares and watched regions; the table below has the same numbers"></canvas>
-      <div id="tip" aria-hidden="true"></div>
-    </div>
-    <div class="legend" id="legend">
-      <span>Degraded share <span class="ramp" aria-hidden="true"></span> 0% to 30%+</span>
-      <span><span class="swatch gap" aria-hidden="true"></span>fewer than <span id="min-planes"></span> sightings: no coverage</span>
-    </div>
-    <p class="note">Each square is 1 degree on a side and counts sightings in it during the window (one plane in one poll is one sighting). Circles are the watched regions, colored by their latest label. Squares show areas, never individual aircraft.</p>
-  </section>
+      <div class="legend" id="legend"></div>
+      <p class="note">Each square is 1 degree on a side and counts sightings in it during the window (one plane in one poll is one sighting). Squares show areas, never individual aircraft. The shaded half is night at the selected hour: a solar flare can only reach the sunlit side.</p>
+    </section>
 
-  <section aria-labelledby="regions-title">
-    <h2 id="regions-title">Regions in this window</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Region</th><th scope="col">Type</th><th scope="col">Latest label</th>
-          <th scope="col" class="num">Sightings</th><th scope="col" class="num">Degraded</th><th scope="col" class="num">Share</th></tr></thead>
-        <tbody id="region-rows"></tbody>
-      </table>
+    <div class="side">
+      <section class="card" aria-labelledby="regions-title">
+        <div class="card-head"><h2 id="regions-title">Regions</h2><span class="meta" id="regions-meta"></span></div>
+        <ul class="regions" id="region-rows"></ul>
+      </section>
+      <section class="card" aria-labelledby="causes-title">
+        <div class="card-head"><h2 id="causes-title">Degraded sightings by cause</h2><span class="meta" id="causes-meta"></span></div>
+        <div class="split" id="causes-bar" aria-hidden="true"></div>
+        <table class="causes"><tbody id="causes-rows"></tbody></table>
+        <p class="note">Each degraded sighting takes its region's label at that poll; planes on the equipment list (a faulty GPS box) are counted apart and never confirm an event.</p>
+        <button type="button" class="jump" id="peak"></button>
+      </section>
     </div>
-  </section>
 
-  <section aria-labelledby="timeline-title">
-    <h2 id="timeline-title">Event timeline</h2>
-    <div class="panel" id="timeline"></div>
-    <p class="note" id="timeline-note"></p>
-  </section>
+    <section class="card" aria-labelledby="timeline-title">
+      <div class="card-head"><h2 id="timeline-title">Event timeline</h2><span class="meta" id="timeline-meta"></span></div>
+      <div id="timeline"></div>
+      <p class="note" id="timeline-note"></p>
+    </section>
+  </div>
 </main>
 <footer>
   Built from the local diary in data/ with no internet. Aircraft data: adsb.lol (ODbL 1.0). Space weather: NOAA SWPC.
-  Land outline: Natural Earth (public domain). This page reloads itself every 5 minutes.
+  Land outline: Natural Earth (public domain). While you watch the latest hour, this page reloads itself every 5 minutes.<br>
+  Keys: Left and Right arrows step one hour, Space plays or pauses, Esc returns to the World view.
 </footer>
 <script>
 "use strict";
 const DATA = /*DATA*/null;
 const LAND = /*LAND*/null;
 const LABEL_COLOR = {
-  "Normal": "#3fb950", "Localized Interference": "#f0883e", "Solar Flare": "#f2cc60",
-  "Geomagnetic Storm": "#bc8cff", "Unclassified": "#8b949e"
+  "Normal": "#8a8c92", "Localized Interference": "#e5566f", "Solar Flare": "#d9a441",
+  "Geomagnetic Storm": "#5cc3d6", "Unclassified": "#bdbdc0"
 };
-const NO_LABEL = "#6e7681";
+const LABEL_TAG = {  // pale tint with ink of the same hue
+  "Normal": ["#212023", "#bdbdc0"], "Localized Interference": ["#2c1a20", "#e5566f"], "Solar Flare": ["#2a2416", "#d9a441"],
+  "Geomagnetic Storm": ["#162a2f", "#5cc3d6"], "Unclassified": ["#212023", "#8a8c92"]
+};
+const FLAGGED = new Set(["Localized Interference", "Solar Flare", "Geomagnetic Storm"]);
+const SHARE_STEPS = [[0.05, "#3d3c42", "under 5%"], [0.1, "#5e3540", "5-10%"], [0.2, "#8c3f50", "10-20%"],
+  [0.3, "#b84a5f", "20-30%"], [Infinity, "#e5566f", "30%+"]];  // one hue, stepping toward the negative colour
+const NO_LABEL = "#6e7076";
+const SHORT = { "Eastern Mediterranean": "E. Med", "Iceland / N. Atlantic": "Iceland", "Northern Scandinavia": "N. Scand",
+  "Central Europe": "C. Europe", "Central Florida": "C. Florida" };  // tab labels; the full name is in the list and tooltip
+const CAUSE_ROWS = [  // index into a causes entry after [h, r]; equipment last, drawn hollow because it is filtered out
+  [0, "Solar flare", "#d9a441"], [1, "Local interference", "#e5566f"], [2, "Geomagnetic storm", "#5cc3d6"],
+  [3, "No event", "#3d3c42"], [4, "Equipment, filtered", null]];
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), ctx = canvas.getContext("2d"), tip = $("tip");
 const hours = DATA.hours, N = hours.length;
 const regionDeg = DATA.radius_nm / 60;  // 1 degree of latitude = 60 nm
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const state = { view: "World", hour: Math.max(N - 1, 0), win: 24, timer: null };
 const saved = new URLSearchParams(location.hash.slice(1));  // the page reloads every 5 min: keep the view
@@ -146,19 +289,38 @@ function el(tag, text, attrs) {
   for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
   return node;
 }
-const pct = (bad, n) => (n ? Math.round((100 * bad) / n) + "%" : "-");
+const fmt = (n) => n.toLocaleString("en-US");
+const pct = (bad, n) => (n ? ((100 * bad) / n).toFixed(1) + "%" : "-");
 const hourText = (i) => (N ? hours[i].replace("T", " ") + ":00 UTC" : "no data");
+const winText = () => (state.win === 168 ? "7 days" : state.win + " h");
 const latText = (lat) => Math.abs(lat) + "°" + (lat >= 0 ? "N" : "S");
 const lonText = (lon) => Math.abs(lon) + "°" + (lon >= 0 ? "E" : "W");
 const inWindow = (h) => h <= state.hour && h > state.hour - state.win;
-const shareColor = (s) => `hsl(${130 * (1 - Math.min(s / 0.3, 1))} 70% 45% / 0.85)`;
+const shareColor = (s) => SHARE_STEPS.find(([top]) => s < top)[1];
+
+function xrayClass(flux) {  // same letters as process.xray_class
+  if (!(flux > 0)) return null;
+  for (const [letter, base] of [["X", 1e-4], ["M", 1e-5], ["C", 1e-6], ["B", 1e-7]]) {
+    if (flux >= base) return letter + (flux / base).toFixed(1);
+  }
+  return "A" + (flux / 1e-8).toFixed(1);
+}
 
 function latestLabel(name) {
   let label = null;
   for (const p of DATA.polls) if (inWindow(p.h) && name in p.labels) label = p.labels[name];
   return label;
 }
-
+function latestPoll() {
+  let poll = null;
+  for (const p of DATA.polls) if (inWindow(p.h)) poll = p;
+  return poll;
+}
+function windowTotals() {  // one source for the strip, the finding and the list
+  const totals = DATA.regions.map(() => ({ n: 0, bad: 0 }));
+  for (const [h, r, n, bad] of DATA.region_hours) if (inWindow(h)) { totals[r].n += n; totals[r].bad += bad; }
+  return totals;
+}
 function windowCells() {
   const sums = new Map();
   for (const [h, lat, lon, n, bad] of DATA.cells) {
@@ -169,18 +331,28 @@ function windowCells() {
   return sums;
 }
 
+// Where the sun is overhead at the middle of the selected hour (declination and equation of time, good to about 1 degree)
+function subsolar(i, plusHours = 0) {
+  const t = new Date(Date.parse(hours[i] + ":30:00Z") + plusHours * 3600e3), rad = Math.PI / 180;
+  const day = (t - Date.UTC(t.getUTCFullYear(), 0, 0)) / 864e5;
+  const b = (2 * Math.PI * (day - 81)) / 364, eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  const lat = -23.44 * Math.cos(2 * Math.PI * (day + 10) / 365);
+  const lon = ((-15 * (t.getUTCHours() + t.getUTCMinutes() / 60 - 12 + eot / 60) + 540) % 360) - 180;
+  return { lat, lon, tanDecl: Math.tan(Math.sign(lat || 1) * Math.max(Math.abs(lat), 0.2) * rad) };
+}
+
 // Projection: plain longitude/latitude, with east-west squeezed by cos(latitude) in region views
 function frame() {
   const w = canvas.clientWidth;
   if (state.view === "World") return { lon0: -180, lon1: 180, lat0: -58, lat1: 84, k: 1, w, h: Math.round(w * 0.42) };
-  const r = DATA.regions.find((x) => x.name === state.view), k = Math.cos((r.lat * Math.PI) / 180), d = regionDeg * 1.45;
+  const r = DATA.regions.find((x) => x.name === state.view), k = Math.cos((r.lat * Math.PI) / 180), d = regionDeg * (w < 560 ? 1.5 : 2);  // phones: less context, bigger squares
   return { lon0: r.lon - d / k, lon1: r.lon + d / k, lat0: r.lat - d, lat1: r.lat + d, k, w, h: Math.round(Math.min(w * 0.8, 620)) };
 }
 function makeProjection(f) {
   const s = Math.min(f.w / ((f.lon1 - f.lon0) * f.k), f.h / (f.lat1 - f.lat0));
   const cx = (f.lon0 + f.lon1) / 2, cy = (f.lat0 + f.lat1) / 2;
   return {
-    to: (lon, lat) => [f.w / 2 + (lon - cx) * f.k * s, f.h / 2 - (lat - cy) * s],
+    s, to: (lon, lat) => [f.w / 2 + (lon - cx) * f.k * s, f.h / 2 - (lat - cy) * s],
     from: (x, y) => [cx + (x - f.w / 2) / (f.k * s), cy - (y - f.h / 2) / s]
   };
 }
@@ -195,40 +367,141 @@ function regionPath(r) {
   }
 }
 
+function drawNight(f, sun) {
+  const rad = Math.PI / 180, pole = sun.lat >= 0 ? -90 : 90;  // night wraps the pole tilted away from the sun
+  const terminator = (lon) => Math.atan(-Math.cos((lon - sun.lon) * rad) / sun.tanDecl) / rad;
+  // twilight: the sky darkens over the 6 or so degrees of ground past the terminator, so the edge is blurred that wide
+  const blur = Math.min(Math.max(6 * proj.s, 4), 28), pad = (3 * blur) / proj.s + 1;
+  ctx.save();
+  ctx.filter = `blur(${blur}px)`;  // browsers without canvas filters keep a sharp edge
+  ctx.beginPath();
+  ctx.moveTo(...proj.to(f.lon0 - pad, pole));
+  for (let lon = f.lon0 - pad; lon <= f.lon1 + pad; lon += 0.5) ctx.lineTo(...proj.to(lon, terminator(lon)));
+  ctx.lineTo(...proj.to(f.lon1 + pad, pole));
+  ctx.closePath();
+  ctx.fillStyle = css("--night"); ctx.fill();
+  ctx.restore();
+}
+
+function drawSunPath() {  // where the point under the sun goes in the next 6 hours: 15 degrees west an hour
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = css("--warning") + "aa"; ctx.lineWidth = 1.25; ctx.setLineDash([3, 4]);
+  ctx.beginPath();
+  let last = null;
+  for (let m = 0; m <= 360; m += 10) {
+    const s = subsolar(state.hour, m / 60), [x, y] = proj.to(s.lon, s.lat);
+    last === null || Math.abs(s.lon - last) > 180 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);  // break where it wraps the date line
+    last = s.lon;
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+  for (let k = 1; k <= 6; k++) {
+    const s = subsolar(state.hour, k), [x, y] = proj.to(s.lon, s.lat);
+    ctx.beginPath(); ctx.arc(x, y, 1.75, 0, 2 * Math.PI); ctx.fill();
+    if (k === 6) { ctx.font = "11px " + css("--font"); ctx.textAlign = "center"; ctx.fillText("+6 h", x, y - 8); }
+  }
+  ctx.restore();
+}
+
 function drawMap() {
   const f = frame(), dpr = window.devicePixelRatio || 1;
   canvas.style.height = f.h + "px";
   canvas.width = Math.round(f.w * dpr); canvas.height = Math.round(f.h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   proj = makeProjection(f);
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--sea");
-  ctx.fillRect(0, 0, f.w, f.h);
-  ctx.beginPath();
+  ctx.fillStyle = css("--sea"); ctx.fillRect(0, 0, f.w, f.h);
+  const land = new Path2D(), zoomed = state.view !== "World";
   for (const ring of LAND) {
-    ring.forEach(([lon, lat], i) => { const [x, y] = proj.to(lon, lat); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-    ctx.closePath();
+    ring.forEach(([lon, lat], i) => { const [x, y] = proj.to(lon, lat); i ? land.lineTo(x, y) : land.moveTo(x, y); });
+    land.closePath();
   }
-  ctx.fillStyle = "#26303c"; ctx.fill("evenodd");
-  ctx.strokeStyle = "#3b4756"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = css("--land"); ctx.fill(land, "evenodd");
+  ctx.strokeStyle = css("--coast"); ctx.lineWidth = 1; ctx.stroke(land);
+  const sun = N ? subsolar(state.hour) : null;
+  if (sun) drawNight(f, sun);
 
   cellsNow = windowCells();
   const step = DATA.cell_deg;
   for (const c of cellsNow.values()) {
     const [x0, y0] = proj.to(c.lon, c.lat + step), [x1, y1] = proj.to(c.lon + step, c.lat);
     if (c.n < DATA.min_planes) {
-      ctx.setLineDash([3, 3]); ctx.strokeStyle = "#8b949e"; ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1;
       ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.max(x1 - x0 - 1, 1), Math.max(y1 - y0 - 1, 1));
       ctx.setLineDash([]);
     } else {
       ctx.fillStyle = shareColor(c.bad / c.n);
+      ctx.globalAlpha = zoomed ? 0.7 : 1;  // zoomed in, the land must show through the squares
       ctx.fillRect(x0, y0, Math.max(x1 - x0, 1.5), Math.max(y1 - y0, 1.5));
+      ctx.globalAlpha = 1;
     }
   }
+  if (zoomed) { ctx.strokeStyle = css("--coast-top"); ctx.lineWidth = 1; ctx.stroke(land); }  // the coast stays readable on top
+  const pulses = [];
   for (const r of DATA.regions) {
-    const color = LABEL_COLOR[latestLabel(r.name)] || NO_LABEL;
+    const label = latestLabel(r.name), color = LABEL_COLOR[label] || NO_LABEL;
     regionPath(r);
-    if (state.view === "World") { ctx.fillStyle = color + "40"; ctx.fill(); }
-    ctx.strokeStyle = color; ctx.lineWidth = r.name === state.view ? 3 : 2; ctx.stroke();
+    if (state.view === "World") { ctx.fillStyle = color + "26"; ctx.fill(); }
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
+    if (FLAGGED.has(label)) pulses.push([r, color]);
+  }
+  if (sun) {
+    drawSunPath();
+    const [x, y] = proj.to(sun.lon, sun.lat);
+    ctx.strokeStyle = ctx.fillStyle = css("--warning"); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill();
+  }
+  if (zoomed) drawBearings(f);
+  drawPulses(zoomed ? [] : pulses);  // zoomed in, one calm ring is enough
+}
+
+function drawBearings(f) {  // region views: name, scale bar and lat/lon at the edges, so you know where you are
+  const font = css("--font"), nmPx = proj.s / 60, ink = css("--muted");  // 60 nautical miles to a degree of latitude
+  ctx.save();
+  ctx.font = "600 13px " + font; ctx.textBaseline = "top"; ctx.textAlign = "left";
+  const name = state.view, w = ctx.measureText(name).width;
+  ctx.fillStyle = css("--sea") + "cc"; ctx.fillRect(8, 8, w + 16, 24);
+  ctx.fillStyle = css("--text"); ctx.fillText(name, 16, 13);
+  const nm = [25, 50, 100, 150, 200, 300, 500].find((v) => v * nmPx >= 56) || 500, len = nm * nmPx;
+  const bx = 16, by = f.h - 22;
+  ctx.fillStyle = css("--sea") + "cc"; ctx.fillRect(8, by - 18, len + 16, 32);
+  ctx.strokeStyle = css("--text"); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + len, by); ctx.lineTo(bx + len, by - 4); ctx.stroke();
+  ctx.font = "12px " + font; ctx.textBaseline = "bottom"; ctx.fillStyle = css("--text"); ctx.fillText(`${nm} nm`, bx, by - 5);
+  const [lonA, latB] = proj.from(0, f.h), [lonB, latA] = proj.from(f.w, 0);
+  const span = Math.min(lonB - lonA, latA - latB), step = span > 24 ? 10 : span > 10 ? 5 : 2;
+  ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.font = "11px " + font;
+  const label = (text, x, y) => {  // a dark outline keeps the label readable over squares and coast
+    ctx.save(); ctx.strokeStyle = css("--sea"); ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeText(text, x, y); ctx.restore();
+    ctx.fillText(text, x, y);
+  };
+  const deg = (v, pos, neg) => `${Math.abs(v)}°${v > 0 ? pos : v < 0 ? neg : ""}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (let lon = Math.ceil(lonA / step) * step; lon <= lonB; lon += step) {
+    const [x] = proj.to(lon, 0);
+    if (x < len + 50 || x > f.w - 20) continue;  // keep clear of the scale bar and the edge
+    ctx.beginPath(); ctx.moveTo(x, f.h); ctx.lineTo(x, f.h - 6); ctx.stroke();
+    label(deg(lon, "E", "W"), x, f.h - 20);
+  }
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let lat = Math.ceil(latB / step) * step; lat <= latA; lat += step) {
+    const [, y] = proj.to(0, lat);
+    if (y < 40 || y > f.h - 50) continue;  // keep clear of the name and the scale bar
+    ctx.beginPath(); ctx.moveTo(f.w, y); ctx.lineTo(f.w - 6, y); ctx.stroke();
+    label(deg(lat, "N", "S"), f.w - 9, y);
+  }
+  ctx.restore();
+}
+
+function drawPulses(list) {  // flagged regions breathe: CSS rings over the canvas, transform and opacity only
+  for (const old of document.querySelectorAll(".pulse")) old.remove();
+  if (reduceMotion) return;
+  for (const [r, color] of list) {
+    const [x, y] = proj.to(r.lon, r.lat), k = Math.cos((r.lat * Math.PI) / 180);
+    const ry = regionDeg * proj.s, rx = (state.view === "World" ? regionDeg / k : regionDeg) * proj.s;
+    $("map-wrap").append(el("span", undefined, {
+      class: "pulse", "aria-hidden": "true",
+      style: `left:${x - rx}px;top:${y - ry}px;width:${2 * rx}px;height:${2 * ry}px;border-color:${color}`
+    }));
   }
 }
 
@@ -247,7 +520,7 @@ function describe(lon, lat) {
     const where = `Square ${latText(c.lat)} ${lonText(c.lon)}`;
     lines.push(c.n < DATA.min_planes
       ? `${where}: ${c.n} sightings, too few to tell (no coverage)`
-      : `${where}: ${c.n} sightings, ${c.bad} degraded (${pct(c.bad, c.n)})`);
+      : `${where}: ${fmt(c.n)} sightings, ${fmt(c.bad)} degraded (${pct(c.bad, c.n)})`);
   }
   return { text: lines.join("\n"), region: r };
 }
@@ -271,24 +544,58 @@ canvas.addEventListener("click", (e) => {
   if (p.region && state.view === "World") setView(p.region.name); else showTip(p);
 });
 
-function drawTable() {
-  const totals = DATA.regions.map(() => ({ n: 0, bad: 0 }));
-  for (const [h, r, n, bad] of DATA.region_hours) if (inWindow(h)) { totals[r].n += n; totals[r].bad += bad; }
-  const body = $("region-rows");
-  body.replaceChildren(...DATA.regions.map((r, i) => {
-    const tr = el("tr"), label = latestLabel(r.name) || "no label in window";
-    const name = el("td"), btn = el("button", r.name, { type: "button" });
-    btn.addEventListener("click", () => setView(r.name));
-    name.append(btn);
-    const lab = el("td");
-    lab.append(el("span", "", { class: "swatch", "aria-hidden": "true", style: `background:${LABEL_COLOR[label] || NO_LABEL}` }), label);
-    tr.append(name, el("td", r.why), lab, el("td", String(totals[i].n), { class: "num" }),
-      el("td", String(totals[i].bad), { class: "num" }), el("td", pct(totals[i].bad, totals[i].n), { class: "num" }));
-    return tr;
+function tag(label) {
+  const [bg, ink] = LABEL_TAG[label] || ["#212023", "#8a8c92"];
+  return el("span", label, { class: "tag", style: `background:${bg};color:${ink}` });
+}
+
+function drawList(totals) {
+  $("regions-meta").textContent = `last ${winText()}, share degraded`;
+  $("region-rows").replaceChildren(...DATA.regions.map((r, i) => {
+    const label = latestLabel(r.name), t = totals[i];
+    const btn = el("button", undefined, { type: "button", class: "region", "aria-pressed": String(r.name === state.view) });
+    const line = el("span", undefined, { class: "r-line" });
+    line.append(el("span", r.name, { class: "r-name" }), label ? tag(label) : el("span", "no label", { class: "dash" }),
+      el("span", pct(t.bad, t.n), { class: "r-share num" + (t.n ? "" : " dash") }));
+    btn.append(line, el("span", `${r.why} · ${fmt(t.n)} sightings · ${fmt(t.bad)} degraded`, { class: "r-sub num" }));
+    btn.addEventListener("click", () => setView(r.name === state.view ? "World" : r.name));
+    const li = el("li"); li.append(btn);
+    return li;
   }));
 }
 
-function sparkRow(name, values, toY, mark) {
+function drawStrip(totals) {
+  const poll = latestPoll(), xray = poll && xrayClass(poll.xray);
+  const kx = $("k-xray"), kk = $("k-kp");
+  kx.textContent = xray || "-"; kx.style.color = poll && poll.xray >= 1e-5 ? css("--warning") : "";
+  $("k-xray-sub").textContent = poll ? `to ${poll.t.slice(11, 16)} UTC, flare line M1.0` : "no poll in window";
+  kk.textContent = poll && poll.kp !== null && poll.kp !== undefined ? poll.kp.toFixed(1) : "-";
+  kk.style.color = poll && poll.kp >= 6 ? css("--storm") : "";
+  const flagged = DATA.regions.filter((r) => FLAGGED.has(latestLabel(r.name)));
+  $("k-flag").textContent = `${flagged.length} of ${DATA.regions.length}`;
+  $("k-flag-sub").textContent = flagged.length ? flagged.map((r) => r.name).join(", ") : "none";
+  const n = totals.reduce((a, t) => a + t.n, 0), bad = totals.reduce((a, t) => a + t.bad, 0);
+  $("k-bad").textContent = pct(bad, n);
+  $("k-bad-sub").textContent = `${fmt(bad)} of ${fmt(n)}, last ${winText()}`;
+  $("finding").textContent = finding(totals, n, bad);
+}
+
+function finding(totals, n, bad) {
+  if (!N) return "No diary yet: run python -m ionosphere_x.poll to start collecting.";
+  const share = (t) => (t.n ? t.bad / t.n : 0);
+  const hit = DATA.regions.map((r, i) => ({ r, label: latestLabel(r.name), t: totals[i] }))
+    .filter((x) => FLAGGED.has(x.label)).sort((a, b) => share(b.t) - share(a.t));
+  if (!hit.length) {
+    const unknown = DATA.regions.filter((r) => latestLabel(r.name) === "Unclassified").length;
+    return unknown ? `No region flagged; ${unknown} unclassified because space-weather data was missing.`
+      : `All ${DATA.regions.length} regions Normal in the last ${winText()}; ${pct(bad, n)} of sightings degraded.`;
+  }
+  const top = hit[0], more = hit.length - 1;
+  return `${top.r.name}: ${top.label}, ${pct(top.t.bad, top.t.n)} of ${fmt(top.t.n)} sightings degraded in the last ${winText()}`
+    + (more ? `; ${more} more region${more > 1 ? "s" : ""} flagged.` : ".");
+}
+
+function sparkRow(name, values, toY, mark, ticks) {
   const row = el("div", undefined, { class: "row" }), track = el("div", undefined, { class: "track spark" });
   const c = el("canvas", undefined, { "aria-hidden": "true" });
   track.append(c, el("div", undefined, { class: "now" }));
@@ -296,32 +603,34 @@ function sparkRow(name, values, toY, mark) {
   requestAnimationFrame(() => {
     const w = track.clientWidth, h = track.clientHeight, dpr = window.devicePixelRatio || 1, g = c.getContext("2d");
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.strokeStyle = "#f8514980"; g.setLineDash([4, 3]); g.beginPath();
+    g.font = "11px " + css("--font"); g.fillStyle = css("--muted");
+    for (const [v, text] of ticks) g.fillText(text, 4, toY(v) * h + 4);
+    g.strokeStyle = css("--negative") + "99"; g.setLineDash([4, 3]); g.beginPath();
     g.moveTo(0, toY(mark.value) * h); g.lineTo(w, toY(mark.value) * h); g.stroke(); g.setLineDash([]);
-    g.fillStyle = "#9da7b3"; g.font = "11px system-ui, sans-serif"; g.fillText(mark.text, 4, toY(mark.value) * h - 3);
-    g.strokeStyle = "#58a6ff"; g.lineWidth = 1.5; g.beginPath();
-    let started = false;
-    const dots = [];
+    g.fillText(mark.text, 16, toY(mark.value) * h - 3);
+    g.strokeStyle = g.fillStyle = "#f2f2f3"; g.lineWidth = 1.5;
+    const runs = [[]];
     for (const p of DATA.polls) {
       const v = values(p);
-      if (v === null || v === undefined) { started = false; continue; }
-      const x = ((p.h + 0.5) / N) * w, y = Math.min(Math.max(toY(v), 0), 1) * h;
-      started ? g.lineTo(x, y) : g.moveTo(x, y); started = true;
-      dots.push([x, y]);
+      if (v === null || v === undefined) { runs.push([]); continue; }
+      runs[runs.length - 1].push([((p.h + 0.5) / N) * w, Math.min(Math.max(toY(v), 0), 1) * h]);
     }
-    g.stroke();
-    g.fillStyle = "#58a6ff";  // dots keep a lone reading visible
-    for (const [x, y] of dots) { g.beginPath(); g.arc(x, y, 2.5, 0, 2 * Math.PI); g.fill(); }
+    for (const run of runs) {
+      if (run.length === 1) { g.beginPath(); g.arc(run[0][0], run[0][1], 2.5, 0, 2 * Math.PI); g.fill(); continue; }  // a lone reading stays visible
+      g.beginPath(); run.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    }
   });
   return row;
 }
 
 function drawTimeline() {
   const box = $("timeline");
+  $("timeline-meta").textContent = `${fmt(DATA.events.length)} labeled events · hours in UTC`;
   if (!N) { box.replaceChildren(el("p", "No diary yet: run python -m ionosphere_x.poll first.", { class: "note" })); return; }
   const rows = [
-    sparkRow("X-ray peak", (p) => (p.xray > 0 ? Math.log10(p.xray) : null), (v) => (-3 - v) / 5, { value: -5, text: "M flare" }),
-    sparkRow("Kp", (p) => p.kp, (v) => 1 - v / 9, { value: 6, text: "storm (Kp 6)" })
+    sparkRow("X-ray peak", (p) => (p.xray > 0 ? Math.log10(p.xray) : null), (v) => (-3 - v) / 5,
+      { value: -5, text: "M flare" }, [[-6, "C"], [-4, "X"]]),
+    sparkRow("Kp", (p) => p.kp, (v) => 1 - v / 9, { value: 6, text: "storm (Kp 6)" }, [[3, "3"], [9, "9"]])
   ];
   for (const r of DATA.regions) {
     const row = el("div", undefined, { class: "row" }), track = el("div", undefined, { class: "track" });
@@ -341,54 +650,160 @@ function drawTimeline() {
   }
   const axis = el("div", undefined, { class: "axis" });
   const short = (i) => hours[i].slice(5).replace("T", " ") + ":00";  // '12-16 01:00' fits a phone
-  axis.append(el("span", short(0) + " UTC"), el("span", short(N - 1) + " UTC"));
+  const fits = Math.max(2, Math.floor((box.clientWidth - 140) / 150));
+  const stepH = [1, 2, 3, 6, 12, 24, 48, 72, 168].find((s) => N / s <= fits) || N;
+  for (let i = 0; i < N; i += stepH) axis.append(el("span", short(i), { style: `left:${(100 * (i + 0.5)) / N}%` }));
   box.replaceChildren(...rows, axis);
   $("timeline-note").textContent = DATA.events.length
-    ? "Colored blocks are labeled events (click one to jump the map there). The blue line marks the selected time."
-    : "No events yet: every region has been Normal so far. The blue line marks the selected time.";
+    ? "Colored blocks are labeled events: click one to jump the map to that region and hour. The blue line marks the selected hour."
+    : "No events yet: every region has been Normal so far. The blue line marks the selected hour.";
 }
 
 function moveNowMarkers() {
-  for (const m of document.querySelectorAll(".now")) m.style.left = `calc(${(100 * (state.hour + 0.5)) / Math.max(N, 1)}% - 1px)`;
+  for (const m of document.querySelectorAll(".now")) m.style.left = `${(100 * (state.hour + 0.5)) / Math.max(N, 1)}%`;
 }
 
 function drawViews() {
   const names = ["World", ...DATA.regions.map((r) => r.name)];
   $("views").replaceChildren(...names.map((n) => {
-    const b = el("button", n, { type: "button", "aria-pressed": String(n === state.view) });
+    const b = el("button", SHORT[n] || n, { type: "button", class: "tab", "data-view": n, "aria-pressed": String(n === state.view) });
+    if (SHORT[n]) b.title = n;
     b.addEventListener("click", () => setView(n));
     return b;
   }));
 }
 
+function drawLegend() {
+  const legend = $("legend"), steps = el("span", undefined, { class: "steps", "aria-hidden": "true" });
+  for (const [, color] of SHARE_STEPS) steps.append(el("i", undefined, { style: `background:${color}` }));
+  const item = (...parts) => { const s = el("span"); s.append(...parts); return s; };
+  const items = [
+    item(steps, `degraded share, under 5% to ${SHARE_STEPS[SHARE_STEPS.length - 1][2]}`),
+    item(el("span", undefined, { class: "sw gap", "aria-hidden": "true" }), `fewer than ${DATA.min_planes} sightings: no coverage`),
+    item(el("span", undefined, { class: "sw night", "aria-hidden": "true" }), "night"),
+    item(el("span", undefined, { class: "sw ring", "aria-hidden": "true", style: `border-color:${css("--warning")}` }), "sun overhead")
+  ];
+  const seen = new Set(DATA.polls.flatMap((p) => Object.values(p.labels)));
+  for (const [label, color] of Object.entries(LABEL_COLOR)) {
+    if (seen.has(label)) items.push(item(el("span", undefined, { class: "sw ring", "aria-hidden": "true", style: `border-color:${color}` }), label));
+  }
+  legend.replaceChildren(...items);
+}
+
+function drawCauses() {
+  const r = DATA.regions.findIndex((x) => x.name === state.view), sums = [0, 0, 0, 0, 0];  // r = -1: every region
+  const perHour = new Map();
+  for (const [h, ri, ...split] of DATA.causes) if (inWindow(h) && (r < 0 || ri === r)) split.forEach((v, i) => { sums[i] += v; });
+  for (const [h, ri, n, bad] of DATA.region_hours) {
+    if (!inWindow(h) || (r >= 0 && ri !== r)) continue;
+    const s = perHour.get(h) || { n: 0, bad: 0 }; s.n += n; s.bad += bad; perHour.set(h, s);
+  }
+  const total = sums.reduce((a, b) => a + b, 0);
+  $("causes-meta").textContent = `${state.view}, last ${winText()}`;
+  const bar = $("causes-bar");
+  bar.replaceChildren(...(total ? CAUSE_ROWS.filter(([i]) => sums[i]).map(([i, , color]) => el("i", undefined,
+    { style: `flex:${sums[i]} 1 0;` + (color ? `background:${color}` : "border:1px dashed var(--muted)") }))
+    : [el("i", undefined, { class: "empty" })]));
+  $("causes-rows").replaceChildren(...CAUSE_ROWS.filter(([i]) => i !== 2 || sums[i]).map(([i, name, color]) => {
+    const tr = el("tr"), sw = el("td"), swatch = el("span", undefined, { class: "sw" + (color ? "" : " equip"), "aria-hidden": "true" });
+    if (color) swatch.style.background = color;
+    sw.append(swatch);
+    tr.append(sw, el("td", name), el("td", fmt(sums[i]), { class: "num" }), el("td", pct(sums[i], total), { class: "num pct" }));
+    return tr;
+  }));
+  // the worst hour: highest degraded share among hours busy enough to judge (a quarter of the busiest hour or more)
+  const busiest = Math.max(0, ...[...perHour.values()].map((s) => s.n));
+  let peak = null;
+  for (const [h, s] of perHour) if (s.n >= busiest / 4 && s.n && (!peak || s.bad / s.n >= peak.share)) peak = { h, share: s.bad / s.n, ...s };
+  const btn = $("peak");
+  btn.hidden = !peak;
+  if (!peak) return;
+  btn.disabled = peak.h === state.hour;
+  btn.textContent = (btn.disabled ? "This is the worst hour in the window: " : "Jump to the worst hour: ")
+    + `${hours[peak.h].slice(5).replace("T", " ")}:00 UTC, ${pct(peak.bad, peak.n)} degraded`;
+  btn.onclick = () => { state.hour = peak.h; update(); };
+}
+
+function summaryText() {
+  const poll = latestPoll(), kp = poll && poll.kp !== null && poll.kp !== undefined ? poll.kp.toFixed(1) : "-";
+  return `Ionosphere-X, ${hourText(state.hour)} (${state.view}, last ${winText()}): ${$("finding").textContent}`
+    + ` X-ray peak ${(poll && xrayClass(poll.xray)) || "-"}, Kp ${kp}.` + (DATA.notice ? " Simulated demo data." : "");
+}
+function say(btn, text) {  // brief feedback on the button, and for screen readers
+  $("status").textContent = text; btn.textContent = text;
+  clearTimeout(btn.reset); btn.reset = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1600);
+}
+async function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  // pages browsers treat as not secure have no clipboard API: fall back to the classic copy command
+  const area = el("textarea", text, { readonly: "", "aria-hidden": "true", style: "position:fixed;top:0;opacity:0" });
+  document.body.append(area); area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("the browser refused the copy command");
+}
+$("copy").addEventListener("click", async () => {
+  try { await copyText(summaryText()); say($("copy"), "Copied"); }
+  catch (err) { console.error(err); say($("copy"), "Copy failed"); }  // clipboard blocked by the browser
+});
+$("export").addEventListener("click", () => {
+  const dpr = window.devicePixelRatio || 1, band = 30 * dpr, out = el("canvas"), g = out.getContext("2d");
+  out.width = canvas.width; out.height = canvas.height + band;
+  g.drawImage(canvas, 0, 0);
+  g.fillStyle = css("--surface"); g.fillRect(0, canvas.height, out.width, band);
+  g.fillStyle = css("--muted"); g.font = `${12 * dpr}px ` + css("--font");
+  g.fillText(`Ionosphere-X · ${state.view} · ${hourText(state.hour)} · last ${winText()}` + (DATA.notice ? " · simulated demo data" : ""),
+    12 * dpr, canvas.height + 20 * dpr);
+  out.toBlob((blob) => {
+    if (!blob) { say($("export"), "Export failed"); return; }
+    const link = el("a", undefined, { download: `ionosphere-x_${state.view.replace(/\W+/g, "-")}_${hours[state.hour] || "empty"}.png` });
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    say($("export"), "Saved");
+  }, "image/png");
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") { if (state.view !== "World") setView("World"); return; }
+  const target = e.target instanceof Element ? e.target : document.body;
+  const typing = target.closest("input, select, textarea, [contenteditable]");  // the slider keeps its own arrows
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !typing && N) {
+    e.preventDefault();
+    state.hour = Math.min(Math.max(state.hour + (e.key === "ArrowRight" ? 1 : -1), 0), N - 1);
+    update();
+  } else if (e.key === " " && !typing && !target.closest("button, a") && !play.hidden) {  // a focused button keeps Space
+    e.preventDefault(); play.click();
+  }
+});
+
 function setView(name) {
+  const moved = name !== state.view;
   state.view = name;
   history.replaceState(null, "", "#" + new URLSearchParams({ view: name, win: state.win }));
   update();
+  if (moved && !reduceMotion) canvas.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
 }
 
 function update() {
   $("hour").value = state.hour;
-  $("when").textContent = `${hourText(state.hour)} (last ${state.win === 168 ? "7 days" : state.win + " h"})`;
-  for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.textContent === state.view));
-  drawMap(); drawTable(); moveNowMarkers();
+  $("when").textContent = hourText(state.hour);
+  $("map-meta").textContent = `last ${winText()} to the selected hour`;
+  for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
+  for (const b of $("window").children) b.setAttribute("aria-pressed", String(Number(b.dataset.win) === state.win));
+  const totals = windowTotals();
+  drawMap(); drawList(totals); drawStrip(totals); drawCauses(); moveNowMarkers();
   tip.style.display = "none";
 }
 
-$("built").textContent = `Map built ${DATA.built} from ${DATA.polls.length} saved polls`
-  + (N ? ` (${hourText(0)} to ${hourText(N - 1)}).` : ". No diary yet.");
-$("min-planes").textContent = DATA.min_planes;
+$("scope").textContent = `${DATA.regions.length} watched regions`;
+$("built").textContent = `Built ${DATA.built} from ${fmt(DATA.polls.length)} polls`
+  + (N ? `, ${hourText(0)} to ${hourText(N - 1)}` : ", no diary yet");
 if (DATA.notice) { $("notice").textContent = DATA.notice; $("notice").hidden = false; }
 $("hour").max = Math.max(N - 1, 0);
-$("window").value = String(state.win);
 $("hour").addEventListener("input", (e) => { state.hour = Number(e.target.value); update(); });
-$("window").addEventListener("change", (e) => { state.win = Number(e.target.value); setView(state.view); });
-const legend = $("legend");
-for (const [label, color] of Object.entries(LABEL_COLOR)) {
-  const item = el("span");
-  item.append(el("span", "", { class: "swatch", "aria-hidden": "true", style: `background:${color}` }), label);
-  legend.append(item);
-}
+for (const b of $("window").children) b.addEventListener("click", () => { state.win = Number(b.dataset.win); setView(state.view); });
 const play = $("play");
 if (reduceMotion || N < 2) play.hidden = true;  // no animation for people who asked for less motion
 play.addEventListener("click", () => {
@@ -406,7 +821,7 @@ window.addEventListener("resize", () => {
   resizeQueued = true;
   requestAnimationFrame(() => { resizeQueued = false; update(); drawTimeline(); moveNowMarkers(); });
 });
-drawViews(); drawTimeline(); update();
+drawViews(); drawLegend(); drawTimeline(); update();
 // live view: reload every 5 minutes to pick up new polls, but never while someone is browsing older hours
 setInterval(() => { if (state.hour === N - 1 && !state.timer) location.reload(); }, 300000);
 </script>

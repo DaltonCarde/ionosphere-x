@@ -13,7 +13,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from ionosphere_x import demo, fetch, history, poll, regions, webmap
+from ionosphere_x import demo, fetch, history, poll, process, regions, webmap
 
 REGIONS = [("Black Sea", 44.0, 34.0, "interference hotspot"), ("Central Florida", 28.5, -81.4, "quiet control")]
 
@@ -28,6 +28,19 @@ def ac(lat, lon, drop=None):
 
 
 class Grid(unittest.TestCase):
+    def test_degraded_sightings_split_by_cause(self):
+        box = {**ac(44.2, 33.1, "lone"), "hex": "box1"}
+        snaps = [
+            snap("2026-12-16T11:05:00Z", "Black Sea", [ac(44.7, 33.2, "shared"), ac(44.1, 33.9, "shared"), box, ac(45.0, 33.0)],
+                 label="Solar Flare"),
+            snap("2026-12-16T11:40:00Z", "Black Sea", [ac(44.7, 33.2, "lone")], label="Localized Interference"),
+            snap("2026-12-16T12:10:00Z", "Central Florida", [ac(28.5, -81.4, "lone")]),
+        ]
+        data = webmap.build_data(snaps, [], REGIONS, equipment={"box1"})
+        self.assertEqual(data["causes"], [[0, 0, 2, 1, 0, 0, 1], [1, 1, 0, 0, 0, 1, 0]])
+        for (_, _, n, bad), (*_, flare, local, storm, quiet, equip) in zip(data["region_hours"], data["causes"]):
+            self.assertEqual(bad, flare + local + storm + quiet + equip)  # every degraded sighting has one cause
+
     def test_hour_range_fills_gaps(self):
         self.assertEqual(webmap.hour_range("2026-12-15T23", "2026-12-16T01"),
                          ["2026-12-15T23", "2026-12-16T00", "2026-12-16T01"])
@@ -111,6 +124,8 @@ class Demo(unittest.TestCase):
         flare = {e["region"] for e in self.events if e["label"] == "Solar Flare"}
         self.assertIn("Central Europe", flare)
         self.assertNotIn("Central Florida", flare)  # 11:00 UTC is night in Florida: the flare can't reach it
+        self.assertGreater(sum(c[6] for c in webmap.build_data(self.snaps, self.events,
+            equipment=process.equipment_hexes(self.snaps))["causes"]), 0)  # broken boxes are found
         self.assertNotIn("Alaska", flare)
 
     def test_demo_is_the_same_every_time(self):

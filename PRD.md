@@ -86,7 +86,7 @@ web/           template.html (the map page) and land.json (Natural Earth outline
 - **Zero requests:** `webmap.py` only reads `data/` and `web/`; tests check that it never loads `fetch.py`, that it builds with the network blocked, and that the page links to no outside address.
 - **Heatmap:** per hour, 1-degree squares with sightings (one plane in one poll) and degraded; under 5 sightings is drawn as a coverage gap. Python does the heavy lifting, so a week of diary becomes a small table.
 - **Timeline:** X-ray peak and Kp lines, plus one row per region with every `events.jsonl` entry; click to jump the map.
-- **Access:** plain buttons, slider and select with visible focus; a region table repeats the map's numbers as text; labels are written out, not color only; no animation under reduced motion; no sideways scroll at 375 px.
+- **Access:** plain buttons and slider with visible focus; keyboard shortcuts (arrows, Space, Esc); a region list repeats the map's numbers as text; labels are written out, not color only; no animation under reduced motion; no sideways scroll at 375 px.
 - Known limit: the heatmap shows raw degraded share, without removing known equipment planes (the diary doesn't store which were equipment at the time).
 
 ## Success

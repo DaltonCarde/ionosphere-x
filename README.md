@@ -8,7 +8,7 @@ Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp
 
 > Status: Phase 4. Poller, diary, per-plane baselines, neighbor checks, classifier and an offline map all work. See [PRD.md](PRD.md).
 
-![Ionosphere-X map: world heatmap with region labels, a region table, and an event timeline showing Black Sea jamming and an M2.7 solar flare](docs/demo.png)
+![Ionosphere-X map: a status strip, a world heatmap with the night side shaded, a region list, and an event timeline showing Black Sea jamming and an M2.7 solar flare](docs/demo.png)
 
 *The map, built from **simulated** demo data (`python -m ionosphere_x.webmap --demo`): a day of Black Sea jamming plus an M2.7 solar flare at 11:00 UTC. The flare is labeled only in sunlit regions; Florida and Alaska, in darkness, stay Normal.*
 
@@ -66,8 +66,12 @@ The *not a jamming hotspot* check matters: the Black Sea and Eastern Mediterrane
 
 Open `data/map.html` in any browser (double-click it). It is one self-contained file: no server, no map tiles, no outside scripts, and **no adsb.lol requests**. The map code never loads the fetcher, and a test builds the map with the network switched off. Every poll rebuilds it, and an open page reloads itself every 5 minutes.
 
-- **Heatmap:** 1-degree squares colored by the share of degraded planes (green to red). Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label.
-- **Views and time:** a World view plus one zoom button per region; a time slider, a 6 h / 24 h / 7 day window, and Play (hidden if your system asks for reduced motion). Hover or tap for the numbers.
+- **At a glance:** one sentence names the worst flagged region, and a strip shows the X-ray class, Kp, regions flagged and the degraded share at the selected hour.
+- **Heatmap:** 1-degree squares stepping from gray to red by the share of degraded sightings. Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label, and flagged ones pulse.
+- **Night side:** the half of the Earth in darkness at the selected hour is shaded with a soft twilight edge, and the point under the sun is marked with a dashed path for the next 6 hours, so you can see why a flare only hits sunlit regions and which ones it will reach next.
+- **Causes:** a card splits the degraded sightings in the window by the label their region had at that poll (solar flare, local interference, storm, no event), with planes on the equipment list counted apart. A link jumps to the worst hour in the window.
+- **Views and time:** a World view plus one zoom button per region (zoomed in, the squares turn see-through with the coastline drawn over them, and the map shows the region name, a scale bar and latitude/longitude at the edges); a time slider, a 6 h / 24 h / 7 day window, and Play. A region list beside the map repeats the numbers as text. Hover or tap for details. Pulses, fades and Play switch off if your system asks for reduced motion.
+- **Share and keys:** Export PNG saves the map with a caption; Copy summary copies the one-line finding with the X-ray and Kp numbers. Left and Right arrows step one hour, Space plays or pauses, Esc returns to the World view.
 - **Event timeline:** the X-ray peak and Kp over time, then one row per region with a colored block for every event in `data/events.jsonl`. Click a block to jump the map there.
 - **Privacy:** the page only holds squares and region totals, never plane ids or call signs.
 - **Links:** add `#view=Black+Sea&win=24&hour=2026-03-20T11` to the file's address to open a region, window and hour directly.

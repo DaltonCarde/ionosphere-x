@@ -19,6 +19,7 @@ DAY_PLANES = {"Central Florida": 220, "Central Europe": 170, "Eastern Mediterran
 NOISE = 0.01  # odd planes with a bad GPS box, anywhere, any time
 # (lat, lon, radius nm, share of planes inside that lose GPS, first hour, last hour UTC)
 JAMMERS = [(44.6, 33.4, 120, 0.8, 0, 24), (33.6, 35.4, 110, 0.75, 15, 20)]
+BROKEN_BOXES = {"Central Europe": 2, "Baltic": 1, "Central Florida": 1}  # planes whose GPS box is low every poll
 FLARE_PEAK, FLARE_FLUX, FLARE_HIT = START + timedelta(hours=11, minutes=5), 2.7e-5, 0.45
 QUIET_FLUX = 4e-7
 
@@ -33,19 +34,20 @@ def xray_flux(when):
     return QUIET_FLUX
 
 
-def plane(rng, n, lat, lon, bad):
+def plane(rng, hex_id, lat, lon, bad):
     nm = RADIUS_NM * math.sqrt(rng.random())  # spread evenly over the circle
     angle = rng.random() * 2 * math.pi
     p_lat = lat + nm / 60 * math.cos(angle)
     p_lon = lon + nm / 60 * math.sin(angle) / math.cos(math.radians(lat))
     low = bad(p_lat, p_lon)
-    return {"hex": f"demo{n:05d}", "type": "adsb_icao", "seen_pos": 1.0, "alt_baro": 36000,
+    return {"hex": hex_id, "type": "adsb_icao", "seen_pos": 1.0, "alt_baro": 36000,
             "lat": p_lat, "lon": p_lon, "nic": 0 if low else 8, "nac_p": 0 if low else 10}
 
 
 def simulate(seed=7):
     """Return (snapshots, events) in the same shape poll.py saves to the diary."""
     rng = random.Random(seed)
+    box_rng = random.Random(seed + 1)  # its own dice, so adding boxes leaves every other plane where it was
     snapshots, events = [], []
     for k in range(POLLS):
         when = START + timedelta(minutes=POLL_MIN * k)
@@ -66,7 +68,9 @@ def simulate(seed=7):
                 return rng.random() < chance
 
             count = round(DAY_PLANES[name] * (1 if sunlit else 0.45))  # fewer flights at night
-            aircraft = [plane(rng, n, lat, lon, bad) for n in range(count)]
+            aircraft = [plane(rng, f"demo{n:05d}", lat, lon, bad) for n in range(count)]
+            aircraft += [plane(box_rng, f"box-{name[:3].lower()}{i}", lat, lon, lambda *_: True)
+                         for i in range(BROKEN_BOXES.get(name, 0))]
             summaries.append((name, lat, lon, why, process.summarize_region(aircraft)))
         labels = classify.classify(
             [{"name": n, "lat": la, "lon": lo, "why": w, "confirmed": s["confirmed"]} for n, la, lo, w, s in summaries],
