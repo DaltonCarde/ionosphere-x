@@ -2,6 +2,8 @@
 
 [![tests](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml/badge.svg)](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml)
 
+![Ionosphere-X: Jamming, or the sun? GPS health of the world's airspace, lined up against space weather](docs/banner.png)
+
 **Live GPS-health radar for the world's airspace, lined up against space weather.**
 
 Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Then it labels each region **Solar Flare**, **Geomagnetic Storm**, **Localized Interference** or **Normal**.
@@ -11,6 +13,8 @@ Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp
 ![Ionosphere-X map: a status strip, a world heatmap with the night side shaded, a region list, and an event timeline showing Black Sea jamming and an M2.7 solar flare](docs/demo.png)
 
 *The map, built from **simulated** demo data (`python -m ionosphere_x.webmap --demo`): a day of Black Sea jamming plus an M2.7 solar flare at 11:00 UTC. The flare is labeled only in sunlit regions; Florida and Alaska, in darkness, stay Normal.*
+
+**[Try the live demo map in your browser](https://daltoncarde.github.io/ionosphere-x/)**: the same simulated day, nothing to install.
 
 ## Quick start
 
@@ -65,6 +69,10 @@ The *not a jamming hotspot* check matters: the Black Sea and Eastern Mediterrane
 ## The map
 
 Open `data/map.html` in any browser (double-click it). It is one self-contained file: no server, no map tiles, no outside scripts, and **no adsb.lol requests**. The map code never loads the fetcher, and a test builds the map with the network switched off. Every poll rebuilds it, and an open page reloads itself every 5 minutes.
+
+![Zoomed in on the Black Sea: see-through red squares over the coastline, cities such as Odesa, Sevastopol and Istanbul, sea names, a 100 nm scale bar and latitude/longitude at the edges](docs/zoom.png)
+
+*Click a region to zoom in (simulated demo data shown).*
 
 - **At a glance:** one sentence names the worst flagged region, and a strip shows the X-ray class, Kp, regions flagged and the degraded share at the selected hour.
 - **Heatmap:** 1-degree squares stepping from gray to red by the share of degraded sightings. Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label, and flagged ones pulse.

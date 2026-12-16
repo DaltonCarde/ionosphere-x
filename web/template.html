@@ -250,7 +250,7 @@ footer { color: var(--muted); font-size: 12px; padding: 28px var(--pad) 32px; ma
 </main>
 <footer>
   Built from the local diary in data/ with no internet. Aircraft data: adsb.lol (ODbL 1.0). Space weather: NOAA SWPC.
-  Land outline: Natural Earth (public domain). While you watch the latest hour, this page reloads itself every 5 minutes.<br>
+  Land outline: Natural Earth (public domain).<span id="reload-note"> While you watch the latest hour, this page reloads itself every 5 minutes.</span><br>
   Keys: Left and Right arrows step one hour, Space plays or pauses, Esc returns to the World view.
 </footer>
 <script>
@@ -869,7 +869,7 @@ function update() {
 $("scope").textContent = `${DATA.regions.length} watched regions`;
 $("built").textContent = `Built ${DATA.built} from ${fmt(DATA.polls.length)} polls`
   + (N ? `, ${hourText(0)} to ${hourText(N - 1)}` : ", no diary yet");
-if (DATA.notice) { $("notice").textContent = DATA.notice; $("notice").hidden = false; }
+if (DATA.notice) { $("notice").textContent = DATA.notice; $("notice").hidden = false; $("reload-note").hidden = true; }
 function checkStale() {  // a stopped poller must not pass for a live map (the demo is old on purpose)
   const last = DATA.polls.length && !DATA.notice ? Date.parse(DATA.polls[DATA.polls.length - 1].t) : NaN;
   const hoursAgo = (Date.now() - last) / 3600e3, box = $("stale");
@@ -900,7 +900,7 @@ window.addEventListener("resize", () => {
 });
 drawViews(); drawLegend(); drawTimeline(); update();
 // live view: reload every 5 minutes to pick up new polls, but never while someone is browsing older hours
-setInterval(() => { if (state.hour === N - 1 && !state.timer) location.reload(); }, 300000);
+setInterval(() => { if (state.hour === N - 1 && !state.timer && !DATA.notice) location.reload(); }, 300000);  // the demo never changes
 </script>
 </body>
 </html>
