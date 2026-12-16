@@ -4,7 +4,7 @@
 
 Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Then it labels each region **Solar Flare**, **Geomagnetic Storm**, **Localized Interference** or **Normal**.
 
-> Status: Phase 3. Poller, diary, per-plane baselines, neighbor checks and the classifier work; the map is next. See [PRD.md](PRD.md).
+> Status: Phase 4. Poller, diary, per-plane baselines, neighbor checks, classifier and an offline map all work. See [PRD.md](PRD.md).
 
 ## Quick start
 
@@ -13,6 +13,7 @@ Needs Python 3.10+. No extra packages.
 ```powershell
 python -m ionosphere_x.poll            # one snapshot of every region (also saved to data/)
 python -m ionosphere_x.poll --every 30 # keep going, one snapshot every 30 minutes
+python -m ionosphere_x.webmap          # rebuild data/map.html by hand (polls do it for you)
 python -m unittest discover tests      # offline self-tests
 ```
 
@@ -27,7 +28,8 @@ An adsb.lol key is optional. If you have one, put it in the `ADSBLOL_API_KEY` en
 | Neighbors and baselines | `ionosphere_x/process.py` | Labels each low plane by the planes within 50 nm: **shared** (2+ neighbors low too), **lone** (neighbors fine) or **no neighbors** (coverage gap). A plane that is lone-low in at least 80% of 3+ sightings over 7 days is **equipment** and left out |
 | Diary | `ionosphere_x/history.py` | Appends each region snapshot to `data/YYYY-MM-DD.jsonl` (git-ignored; no call signs) and reads the last 7 days back |
 | Classifier | `ionosphere_x/classify.py` | Labels each region from its confirmed drops, the 30-minute peak X-ray, Kp, whether the sun is up there, and what the other regions show (rules below) |
-| Output | `ionosphere_x/poll.py` | Polls each region, prints a report, saves the diary and `data/events.jsonl` (every non-Normal label), and stays inside the free daily quota |
+| Output | `ionosphere_x/poll.py` | Polls each region, prints a report, saves the diary and `data/events.jsonl` (every non-Normal label), rebuilds the map, and stays inside the free daily quota |
+| Map | `ionosphere_x/webmap.py` + `web/template.html` | Turns the last 7 days of diary into `data/map.html`: one offline page with the heatmap and the event timeline |
 
 ## Reading the report
 
@@ -53,14 +55,24 @@ The equipment list needs history, so it stays near empty for the first day or so
 
 The *not a jamming hotspot* check matters: the Black Sea and Eastern Mediterranean are jammed almost daily, and without it that jamming would be blamed on the sun whenever a flare happens. Real flares and storms hit wide areas, so they also show up in aurora zones or control regions. Solar Flare and Geomagnetic Storm are rare, so expect Normal and Localized Interference most days.
 
+## The map
+
+Open `data/map.html` in any browser (double-click it). It is one self-contained file: no server, no map tiles, no outside scripts, and **no adsb.lol requests**. The map code never loads the fetcher, and a test builds the map with the network switched off. Every poll rebuilds it, and an open page reloads itself every 5 minutes.
+
+- **Heatmap:** 1-degree squares colored by the share of degraded planes (green to red). Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label.
+- **Views and time:** a World view plus one zoom button per region; a time slider, a 6 h / 24 h / 7 day window, and Play (hidden if your system asks for reduced motion). Hover or tap for the numbers.
+- **Event timeline:** the X-ray peak and Kp over time, then one row per region with a colored block for every event in `data/events.jsonl`. Click a block to jump the map there.
+- **Privacy:** the page only holds squares and region totals, never plane ids or call signs.
+
 ## Watched regions
 
-Known interference hotspots (Baltic, Black Sea, Eastern Mediterranean), aurora zones (Iceland, Alaska, northern Scandinavia), and quiet control regions (Central Europe, Central Florida). Each one is a 250 nm circle, the largest the API allows. The list lives in `ionosphere_x/poll.py`.
+Known interference hotspots (Baltic, Black Sea, Eastern Mediterranean), aurora zones (Iceland, Alaska, northern Scandinavia), and quiet control regions (Central Europe, Central Florida). Each one is a 250 nm circle, the largest the API allows. The list lives in `ionosphere_x/regions.py`.
 
 ## Data sources and credits
 
 - **Aircraft:** [adsb.lol](https://adsb.lol), community-run, data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keyless use is limited to 500 requests a day per IP, so the poller refuses to poll faster than that budget allows.
 - **Space weather:** [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/) JSON feeds (US government, public domain): GOES X-ray flux and the planetary Kp index.
+- **Map outline:** [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain), rounded to 0.01 degree in `web/land.json`.
 
 Coverage depends on volunteer receivers, so a region with few planes is a gap in coverage, not proof that the sky is clean.
 
@@ -68,8 +80,8 @@ Coverage depends on volunteer receivers, so a region with few planes is a gap in
 
 1. Phase 1: poller and text report (done)
 2. Phase 2: save snapshots, per-plane baselines, neighbor comparison (done)
-3. Phase 3: space weather vs. interference classifier with an event log (now)
-4. Phase 4: local web map with a heatmap and live alerts
+3. Phase 3: space weather vs. interference classifier with an event log (done)
+4. Phase 4: offline web map with a heatmap and event timeline (now)
 
 ## License
 

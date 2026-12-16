@@ -1,5 +1,6 @@
 """Poll world regions for aircraft GPS health and print it next to space weather.
-Each region gets a label (see classify.py); each poll is saved to the diary in data/ (see history.py).
+Each region gets a label (see classify.py), each poll is saved to the diary in data/ (see history.py),
+and data/map.html is rebuilt (see webmap.py).
 
     python -m ionosphere_x.poll             one snapshot
     python -m ionosphere_x.poll --every 30  one snapshot every 30 minutes
@@ -11,19 +12,9 @@ import time
 import urllib.error
 from datetime import datetime, timezone
 
-from ionosphere_x import classify, fetch, history, process
+from ionosphere_x import classify, fetch, history, process, webmap
+from ionosphere_x.regions import REGIONS
 
-# (name, lat, lon, why). Each is a circle of the API's largest radius.
-REGIONS = [
-    ("Baltic", 55.5, 19.5, "interference hotspot"),
-    ("Black Sea", 44.0, 34.0, "interference hotspot"),
-    ("Eastern Mediterranean", 34.0, 34.5, "interference hotspot"),
-    ("Iceland / N. Atlantic", 64.0, -20.0, "aurora zone"),
-    ("Alaska", 64.8, -147.7, "aurora zone"),
-    ("Northern Scandinavia", 68.0, 20.0, "aurora zone"),
-    ("Central Europe", 50.0, 8.6, "quiet control"),
-    ("Central Florida", 28.5, -81.4, "quiet control"),
-]
 # shortcut: assumes the keyless 500/day limit (50 kept spare); raise it if you get a key
 DAILY_BUDGET = 450
 PAUSE_S = 1  # be polite between requests
@@ -102,6 +93,10 @@ def poll_once():
                 f"  {p['hex']} {(p['flight'] or '').strip():8} {p['lat']:.2f},{p['lon']:.2f} "
                 f"alt {p['alt_baro']}  NIC {p['nic']}  NACp {p['nac_p']}  [{tag}]"
             )
+    try:
+        print(f"\nMap updated: {webmap.write_map()}")
+    except Exception as err:  # the map is a bonus: no map problem may stop the polling loop
+        print(f"Could not update the map: {err!r}", file=sys.stderr)
 
 
 def main(argv=None):

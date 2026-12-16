@@ -63,18 +63,28 @@ ionosphere_x/
   fetch.py     internet only: adsb.lol + NOAA, quota-aware
   process.py   pure functions: usable, degraded, region summary, flare class
   classify.py  pure functions: sun elevation, 30-min X-ray peak, region labels
-  history.py   the diary: save/load data/YYYY-MM-DD.jsonl, append data/events.jsonl
+  history.py   the diary: save/load data/YYYY-MM-DD.jsonl, append/read data/events.jsonl
+  regions.py   the watched regions (no network code, so the map can use them)
+  webmap.py    builds data/map.html from the diary; never imports fetch.py
   poll.py      command line: regions, quota budget, text report with labels, saves the diary
 tests/         offline tests (no network)
-data/          the diary (git-ignored)
-web/           local map (Phase 4)
+data/          the diary, events.jsonl and map.html (git-ignored)
+web/           template.html (the map page) and land.json (Natural Earth outline)
 ```
 
 ## Phases
 1. **Poller + report** (done)
 2. **History:** save snapshots, per-plane baselines, neighbor comparison (done)
 3. **Classifier:** the table above, with an event log (done)
-4. **Map:** local web page, heatmap grid, live alerts
+4. **Map:** local web page, heatmap grid, live alerts (done)
+
+## Map (Phase 4, built)
+- **One offline file:** `python -m ionosphere_x.webmap` (and every poll) writes `data/map.html` with the data, the land outline and the code inside. It is swapped in whole, so a reloading page never sees half a file.
+- **Zero requests:** `webmap.py` only reads `data/` and `web/`; tests check that it never loads `fetch.py`, that it builds with the network blocked, and that the page links to no outside address.
+- **Heatmap:** per hour, 1-degree squares with sightings (one plane in one poll) and degraded; under 5 sightings is drawn as a coverage gap. Python does the heavy lifting, so a week of diary becomes a small table.
+- **Timeline:** X-ray peak and Kp lines, plus one row per region with every `events.jsonl` entry; click to jump the map.
+- **Access:** plain buttons, slider and select with visible focus; a region table repeats the map's numbers as text; labels are written out, not color only; no animation under reduced motion; no sideways scroll at 375 px.
+- Known limit: the heatmap shows raw degraded share, without removing known equipment planes (the diary doesn't store which were equipment at the time).
 
 ## Success
 - The control regions read near 0% degraded on quiet days.
@@ -90,4 +100,4 @@ web/           local map (Phase 4)
 - ~~Is the daily archive small enough to build baselines from?~~ No: about 3.3 GB a day for the whole world. Our own diary is enough.
 - Are 50 nm and 2 neighbors right? Revisit once a week of diary exists.
 - Is 3 confirmed drops too strict when night-time coverage is thin? Revisit with the same week of diary.
-- Should the map be a static HTML file or a small local server?
+- ~~Should the map be a static HTML file or a small local server?~~ Static: `data/map.html` holds everything, so viewing it can never cost an API request, and with polls 26+ minutes apart a server would add nothing.

@@ -21,6 +21,7 @@ def usable(ac):
         and ac.get("nic") is not None
         and ac.get("nac_p") is not None
         and ac.get("lat") is not None
+        and ac.get("lon") is not None
         and ac.get("seen_pos") is not None
         and ac["seen_pos"] <= MAX_AGE_S
         and ac.get("alt_baro") != "ground"  # buildings block GPS at airports: not a sky event

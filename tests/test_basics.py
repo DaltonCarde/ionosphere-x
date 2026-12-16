@@ -21,6 +21,7 @@ class GpsHealth(unittest.TestCase):
         self.assertFalse(process.usable(plane(seen_pos=120)))
         self.assertFalse(process.usable(plane(nic=None)))
         self.assertFalse(process.usable(plane(alt_baro="ground")))
+        self.assertFalse(process.usable(plane(lon=None)))
         no_position = plane()
         del no_position["lat"], no_position["seen_pos"]
         self.assertFalse(process.usable(no_position))

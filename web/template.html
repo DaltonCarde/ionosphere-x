@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ionosphere-X: GPS health map</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --muted: #9da7b3; --line: #30363d;
+  --sea: #0b1622; --land: #26303c; --coast: #3b4756; --focus: #58a6ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+header, main, footer { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+h1 { font-size: 1.35rem; margin: 18px 0 2px; }
+h2 { font-size: 1.05rem; margin: 22px 0 8px; }
+.sub, .note { color: var(--muted); margin: 0 0 10px; }
+.note { font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 10px 0; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+button, select {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 36px; cursor: pointer;
+}
+button[aria-pressed="true"] { border-color: var(--focus); background: #1c2b3c; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.time { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 320px; }
+.time input { flex: 1 1 160px; min-width: 0; accent-color: var(--focus); }
+#when { font-variant-numeric: tabular-nums; min-width: 11em; }
+#map-wrap { position: relative; }
+#map { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--sea); }
+#tip {
+  position: absolute; display: none; pointer-events: none; white-space: pre-line;
+  background: #000000e0; color: #fff; padding: 6px 8px; border-radius: 6px; font-size: 13px; max-width: 280px;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; color: var(--muted); font-size: 13px; margin: 8px 0; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.ramp { display: inline-block; width: 110px; height: 10px; border-radius: 3px; vertical-align: middle; margin: 0 5px;
+  background: linear-gradient(90deg, hsl(130 65% 42%), hsl(65 75% 45%), hsl(0 75% 50%)); }
+.gap { border: 1px dashed #8b949e; }
+.panel { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--panel); }
+.row { display: grid; grid-template-columns: 10em minmax(0, 1fr); align-items: center; gap: 8px; min-height: 26px; }
+.row .name { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { position: relative; height: 22px; background: var(--bg); border-radius: 4px; }
+.track button { position: absolute; top: 3px; height: 16px; min-height: 0; min-width: 6px; padding: 0; border: 0; border-radius: 3px; }
+.track canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spark { height: 40px; }
+.now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--focus); pointer-events: none; }
+.axis { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-left: calc(10em + 8px); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+footer { color: var(--muted); font-size: 12px; padding-top: 12px; padding-bottom: 28px; }
+@media (max-width: 600px) {
+  .row { grid-template-columns: 6.5em minmax(0, 1fr); }
+  .axis { margin-left: calc(6.5em + 8px); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ionosphere-X: aircraft GPS health</h1>
+  <p class="sub" id="built"></p>
+</header>
+<main>
+  <section aria-labelledby="map-title">
+    <h2 id="map-title">Heatmap</h2>
+    <div class="controls">
+      <div class="views" role="group" aria-label="Map view" id="views"></div>
+    </div>
+    <div class="controls">
+      <div class="time">
+        <label for="hour">Time</label>
+        <input type="range" id="hour" min="0" max="0" value="0">
+        <output id="when" for="hour"></output>
+      </div>
+      <label>Window
+        <select id="window">
+          <option value="6">last 6 h</option>
+          <option value="24" selected>last 24 h</option>
+          <option value="168">last 7 days</option>
+        </select>
+      </label>
+      <button type="button" id="play" aria-pressed="false">Play</button>
+    </div>
+    <div id="map-wrap">
+      <canvas id="map" role="img" aria-label="Map of GPS health squares and watched regions; the table below has the same numbers"></canvas>
+      <div id="tip" aria-hidden="true"></div>
+    </div>
+    <div class="legend" id="legend">
+      <span>Degraded share <span class="ramp" aria-hidden="true"></span> 0% to 30%+</span>
+      <span><span class="swatch gap" aria-hidden="true"></span>fewer than <span id="min-planes"></span> sightings: no coverage</span>
+    </div>
+    <p class="note">Each square is 1 degree on a side and counts sightings in it during the window (one plane in one poll is one sighting). Circles are the watched regions, colored by their latest label. Squares show areas, never individual aircraft.</p>
+  </section>
+
+  <section aria-labelledby="regions-title">
+    <h2 id="regions-title">Regions in this window</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Region</th><th scope="col">Type</th><th scope="col">Latest label</th>
+          <th scope="col" class="num">Sightings</th><th scope="col" class="num">Degraded</th><th scope="col" class="num">Share</th></tr></thead>
+        <tbody id="region-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="timeline-title">
+    <h2 id="timeline-title">Event timeline</h2>
+    <div class="panel" id="timeline"></div>
+    <p class="note" id="timeline-note"></p>
+  </section>
+</main>
+<footer>
+  Built from the local diary in data/ with no internet. Aircraft data: adsb.lol (ODbL 1.0). Space weather: NOAA SWPC.
+  Land outline: Natural Earth (public domain). This page reloads itself every 5 minutes.
+</footer>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+const LAND = /*LAND*/null;
+const LABEL_COLOR = {
+  "Normal": "#3fb950", "Localized Interference": "#f0883e", "Solar Flare": "#f2cc60",
+  "Geomagnetic Storm": "#bc8cff", "Unclassified": "#8b949e"
+};
+const NO_LABEL = "#6e7681";
+const $ = (id) => document.getElementById(id);
+const canvas = $("map"), ctx = canvas.getContext("2d"), tip = $("tip");
+const hours = DATA.hours, N = hours.length;
+const regionDeg = DATA.radius_nm / 60;  // 1 degree of latitude = 60 nm
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = { view: "World", hour: Math.max(N - 1, 0), win: 24, timer: null };
+const saved = new URLSearchParams(location.hash.slice(1));  // the page reloads every 5 min: keep the view
+if (DATA.regions.some((r) => r.name === saved.get("view"))) state.view = saved.get("view");
+if (["6", "24", "168"].includes(saved.get("win"))) state.win = Number(saved.get("win"));
+
+function el(tag, text, attrs) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  return node;
+}
+const pct = (bad, n) => (n ? Math.round((100 * bad) / n) + "%" : "-");
+const hourText = (i) => (N ? hours[i].replace("T", " ") + ":00 UTC" : "no data");
+const latText = (lat) => Math.abs(lat) + "°" + (lat >= 0 ? "N" : "S");
+const lonText = (lon) => Math.abs(lon) + "°" + (lon >= 0 ? "E" : "W");
+const inWindow = (h) => h <= state.hour && h > state.hour - state.win;
+const shareColor = (s) => `hsl(${130 * (1 - Math.min(s / 0.3, 1))} 70% 45% / 0.85)`;
+
+function latestLabel(name) {
+  let label = null;
+  for (const p of DATA.polls) if (inWindow(p.h) && name in p.labels) label = p.labels[name];
+  return label;
+}
+
+function windowCells() {
+  const sums = new Map();
+  for (const [h, lat, lon, n, bad] of DATA.cells) {
+    if (!inWindow(h)) continue;
+    const key = lat + "," + lon, s = sums.get(key) || { lat, lon, n: 0, bad: 0 };
+    s.n += n; s.bad += bad; sums.set(key, s);
+  }
+  return sums;
+}
+
+// Projection: plain longitude/latitude, with east-west squeezed by cos(latitude) in region views
+function frame() {
+  const w = canvas.clientWidth;
+  if (state.view === "World") return { lon0: -180, lon1: 180, lat0: -58, lat1: 84, k: 1, w, h: Math.round(w * 0.42) };
+  const r = DATA.regions.find((x) => x.name === state.view), k = Math.cos((r.lat * Math.PI) / 180), d = regionDeg * 1.45;
+  return { lon0: r.lon - d / k, lon1: r.lon + d / k, lat0: r.lat - d, lat1: r.lat + d, k, w, h: Math.round(Math.min(w * 0.8, 620)) };
+}
+function makeProjection(f) {
+  const s = Math.min(f.w / ((f.lon1 - f.lon0) * f.k), f.h / (f.lat1 - f.lat0));
+  const cx = (f.lon0 + f.lon1) / 2, cy = (f.lat0 + f.lat1) / 2;
+  return {
+    to: (lon, lat) => [f.w / 2 + (lon - cx) * f.k * s, f.h / 2 - (lat - cy) * s],
+    from: (x, y) => [cx + (x - f.w / 2) / (f.k * s), cy - (y - f.h / 2) / s]
+  };
+}
+let proj = null, cellsNow = new Map();
+
+function regionPath(r) {
+  const k = Math.cos((r.lat * Math.PI) / 180);
+  ctx.beginPath();
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * 2 * Math.PI, [x, y] = proj.to(r.lon + (regionDeg * Math.sin(a)) / k, r.lat + regionDeg * Math.cos(a));
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+}
+
+function drawMap() {
+  const f = frame(), dpr = window.devicePixelRatio || 1;
+  canvas.style.height = f.h + "px";
+  canvas.width = Math.round(f.w * dpr); canvas.height = Math.round(f.h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  proj = makeProjection(f);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--sea");
+  ctx.fillRect(0, 0, f.w, f.h);
+  ctx.beginPath();
+  for (const ring of LAND) {
+    ring.forEach(([lon, lat], i) => { const [x, y] = proj.to(lon, lat); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.closePath();
+  }
+  ctx.fillStyle = "#26303c"; ctx.fill("evenodd");
+  ctx.strokeStyle = "#3b4756"; ctx.lineWidth = 1; ctx.stroke();
+
+  cellsNow = windowCells();
+  const step = DATA.cell_deg;
+  for (const c of cellsNow.values()) {
+    const [x0, y0] = proj.to(c.lon, c.lat + step), [x1, y1] = proj.to(c.lon + step, c.lat);
+    if (c.n < DATA.min_planes) {
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = "#8b949e"; ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.max(x1 - x0 - 1, 1), Math.max(y1 - y0 - 1, 1));
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = shareColor(c.bad / c.n);
+      ctx.fillRect(x0, y0, Math.max(x1 - x0, 1.5), Math.max(y1 - y0, 1.5));
+    }
+  }
+  for (const r of DATA.regions) {
+    const color = LABEL_COLOR[latestLabel(r.name)] || NO_LABEL;
+    regionPath(r);
+    if (state.view === "World") { ctx.fillStyle = color + "40"; ctx.fill(); }
+    ctx.strokeStyle = color; ctx.lineWidth = r.name === state.view ? 3 : 2; ctx.stroke();
+  }
+}
+
+function regionAt(lon, lat) {
+  return DATA.regions.find((r) => {
+    const k = Math.cos((r.lat * Math.PI) / 180);
+    return (lat - r.lat) ** 2 + ((lon - r.lon) * k) ** 2 <= regionDeg ** 2;
+  });
+}
+
+function describe(lon, lat) {
+  const lines = [], r = regionAt(lon, lat);
+  if (r) lines.push(`${r.name} (${r.why}): ${latestLabel(r.name) || "no label in window"}`);
+  const c = cellsNow.get(Math.floor(lat / DATA.cell_deg) * DATA.cell_deg + "," + Math.floor(lon / DATA.cell_deg) * DATA.cell_deg);
+  if (c) {
+    const where = `Square ${latText(c.lat)} ${lonText(c.lon)}`;
+    lines.push(c.n < DATA.min_planes
+      ? `${where}: ${c.n} sightings, too few to tell (no coverage)`
+      : `${where}: ${c.n} sightings, ${c.bad} degraded (${pct(c.bad, c.n)})`);
+  }
+  return { text: lines.join("\n"), region: r };
+}
+
+function pointer(evt) {
+  const box = canvas.getBoundingClientRect(), x = evt.clientX - box.left, y = evt.clientY - box.top;
+  const [lon, lat] = proj.from(x, y);
+  return { x, y, ...describe(lon, lat) };
+}
+function showTip(p) {
+  if (!p.text) { tip.style.display = "none"; return; }
+  tip.textContent = p.text; tip.style.display = "block";
+  const wrap = $("map-wrap").clientWidth;
+  tip.style.left = Math.min(p.x + 12, Math.max(wrap - tip.offsetWidth - 4, 0)) + "px";
+  tip.style.top = p.y + 14 + "px";
+}
+canvas.addEventListener("mousemove", (e) => showTip(pointer(e)));
+canvas.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+canvas.addEventListener("click", (e) => {
+  const p = pointer(e);
+  if (p.region && state.view === "World") setView(p.region.name); else showTip(p);
+});
+
+function drawTable() {
+  const totals = DATA.regions.map(() => ({ n: 0, bad: 0 }));
+  for (const [h, r, n, bad] of DATA.region_hours) if (inWindow(h)) { totals[r].n += n; totals[r].bad += bad; }
+  const body = $("region-rows");
+  body.replaceChildren(...DATA.regions.map((r, i) => {
+    const tr = el("tr"), label = latestLabel(r.name) || "no label in window";
+    const name = el("td"), btn = el("button", r.name, { type: "button" });
+    btn.addEventListener("click", () => setView(r.name));
+    name.append(btn);
+    const lab = el("td");
+    lab.append(el("span", "", { class: "swatch", "aria-hidden": "true", style: `background:${LABEL_COLOR[label] || NO_LABEL}` }), label);
+    tr.append(name, el("td", r.why), lab, el("td", String(totals[i].n), { class: "num" }),
+      el("td", String(totals[i].bad), { class: "num" }), el("td", pct(totals[i].bad, totals[i].n), { class: "num" }));
+    return tr;
+  }));
+}
+
+function sparkRow(name, values, toY, mark) {
+  const row = el("div", undefined, { class: "row" }), track = el("div", undefined, { class: "track spark" });
+  const c = el("canvas", undefined, { "aria-hidden": "true" });
+  track.append(c, el("div", undefined, { class: "now" }));
+  row.append(el("div", name, { class: "name" }), track);
+  requestAnimationFrame(() => {
+    const w = track.clientWidth, h = track.clientHeight, dpr = window.devicePixelRatio || 1, g = c.getContext("2d");
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.strokeStyle = "#f8514980"; g.setLineDash([4, 3]); g.beginPath();
+    g.moveTo(0, toY(mark.value) * h); g.lineTo(w, toY(mark.value) * h); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "#9da7b3"; g.font = "11px system-ui, sans-serif"; g.fillText(mark.text, 4, toY(mark.value) * h - 3);
+    g.strokeStyle = "#58a6ff"; g.lineWidth = 1.5; g.beginPath();
+    let started = false;
+    const dots = [];
+    for (const p of DATA.polls) {
+      const v = values(p);
+      if (v === null || v === undefined) { started = false; continue; }
+      const x = ((p.h + 0.5) / N) * w, y = Math.min(Math.max(toY(v), 0), 1) * h;
+      started ? g.lineTo(x, y) : g.moveTo(x, y); started = true;
+      dots.push([x, y]);
+    }
+    g.stroke();
+    g.fillStyle = "#58a6ff";  // dots keep a lone reading visible
+    for (const [x, y] of dots) { g.beginPath(); g.arc(x, y, 2.5, 0, 2 * Math.PI); g.fill(); }
+  });
+  return row;
+}
+
+function drawTimeline() {
+  const box = $("timeline");
+  if (!N) { box.replaceChildren(el("p", "No diary yet: run python -m ionosphere_x.poll first.", { class: "note" })); return; }
+  const rows = [
+    sparkRow("X-ray peak", (p) => (p.xray > 0 ? Math.log10(p.xray) : null), (v) => (-3 - v) / 5, { value: -5, text: "M flare" }),
+    sparkRow("Kp", (p) => p.kp, (v) => 1 - v / 9, { value: 6, text: "storm (Kp 6)" })
+  ];
+  for (const r of DATA.regions) {
+    const row = el("div", undefined, { class: "row" }), track = el("div", undefined, { class: "track" });
+    for (const e of DATA.events.filter((x) => x.region === r.name)) {
+      const b = el("button", "", {
+        type: "button", style: `left:${(100 * e.h) / N}%;width:${100 / N}%;background:${LABEL_COLOR[e.label] || NO_LABEL}`,
+        "aria-label": `${r.name}: ${e.label} at ${e.t.replace("T", " ").replace("Z", " UTC")}`
+          + (e.confirmed ? `, ${e.confirmed} confirmed drops` : ""),
+        title: `${e.label}, ${e.t.replace("T", " ").replace("Z", " UTC")}`
+      });
+      b.addEventListener("click", () => { state.hour = e.h; setView(r.name); });
+      track.append(b);
+    }
+    track.append(el("div", undefined, { class: "now" }));
+    row.append(el("div", r.name, { class: "name", title: r.name }), track);
+    rows.push(row);
+  }
+  const axis = el("div", undefined, { class: "axis" });
+  const short = (i) => hours[i].slice(5).replace("T", " ") + ":00";  // '12-16 01:00' fits a phone
+  axis.append(el("span", short(0) + " UTC"), el("span", short(N - 1) + " UTC"));
+  box.replaceChildren(...rows, axis);
+  $("timeline-note").textContent = DATA.events.length
+    ? "Colored blocks are labeled events (click one to jump the map there). The blue line marks the selected time."
+    : "No events yet: every region has been Normal so far. The blue line marks the selected time.";
+}
+
+function moveNowMarkers() {
+  for (const m of document.querySelectorAll(".now")) m.style.left = `calc(${(100 * (state.hour + 0.5)) / Math.max(N, 1)}% - 1px)`;
+}
+
+function drawViews() {
+  const names = ["World", ...DATA.regions.map((r) => r.name)];
+  $("views").replaceChildren(...names.map((n) => {
+    const b = el("button", n, { type: "button", "aria-pressed": String(n === state.view) });
+    b.addEventListener("click", () => setView(n));
+    return b;
+  }));
+}
+
+function setView(name) {
+  state.view = name;
+  history.replaceState(null, "", "#" + new URLSearchParams({ view: name, win: state.win }));
+  update();
+}
+
+function update() {
+  $("hour").value = state.hour;
+  $("when").textContent = `${hourText(state.hour)} (last ${state.win === 168 ? "7 days" : state.win + " h"})`;
+  for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.textContent === state.view));
+  drawMap(); drawTable(); moveNowMarkers();
+  tip.style.display = "none";
+}
+
+$("built").textContent = `Map built ${DATA.built} from ${DATA.polls.length} saved polls`
+  + (N ? ` (${hourText(0)} to ${hourText(N - 1)}).` : ". No diary yet.");
+$("min-planes").textContent = DATA.min_planes;
+$("hour").max = Math.max(N - 1, 0);
+$("window").value = String(state.win);
+$("hour").addEventListener("input", (e) => { state.hour = Number(e.target.value); update(); });
+$("window").addEventListener("change", (e) => { state.win = Number(e.target.value); setView(state.view); });
+const legend = $("legend");
+for (const [label, color] of Object.entries(LABEL_COLOR)) {
+  const item = el("span");
+  item.append(el("span", "", { class: "swatch", "aria-hidden": "true", style: `background:${color}` }), label);
+  legend.append(item);
+}
+const play = $("play");
+if (reduceMotion || N < 2) play.hidden = true;  // no animation for people who asked for less motion
+play.addEventListener("click", () => {
+  if (state.timer) { clearInterval(state.timer); state.timer = null; play.textContent = "Play"; play.setAttribute("aria-pressed", "false"); return; }
+  if (state.hour >= N - 1) state.hour = 0;
+  play.textContent = "Pause"; play.setAttribute("aria-pressed", "true");
+  state.timer = setInterval(() => {
+    if (state.hour >= N - 1) { play.click(); return; }
+    state.hour += 1; update();
+  }, 700);
+});
+let resizeQueued = false;
+window.addEventListener("resize", () => {
+  if (resizeQueued) return;
+  resizeQueued = true;
+  requestAnimationFrame(() => { resizeQueued = false; update(); drawTimeline(); moveNowMarkers(); });
+});
+drawViews(); drawTimeline(); update();
+// live view: reload every 5 minutes to pick up new polls, but never while someone is browsing older hours
+setInterval(() => { if (state.hour === N - 1 && !state.timer) location.reload(); }, 300000);
+</script>
+</body>
+</html>

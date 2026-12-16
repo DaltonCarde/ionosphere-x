@@ -32,17 +32,28 @@ def log_event(event, data_dir=DATA_DIR):
     _append(data_dir / EVENTS_FILE, event)
 
 
+def _read(path):
+    """Yield each JSON line of a file, skipping (and reporting) lines that can't be read."""
+    with open(path, encoding="utf-8") as f:
+        for number, line in enumerate(f, 1):
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError:
+                # e.g. a line cut short when the computer shut down mid-write
+                print(f"Skipped unreadable line {path.name}:{number}", file=sys.stderr)
+
+
 def load(days=BASELINE_DAYS, data_dir=DATA_DIR, today=None):
     """Yield saved snapshots from the last `days` days, one at a time (a week can be tens of MB)."""
     today = today or datetime.now(timezone.utc).date()
     for n in range(days):
         path = data_dir / f"{today - timedelta(days=n)}.jsonl"
-        if not path.exists():
-            continue
-        with open(path, encoding="utf-8") as f:
-            for number, line in enumerate(f, 1):
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
-                    # e.g. a line cut short when the computer shut down mid-write
-                    print(f"Skipped unreadable diary line {path.name}:{number}", file=sys.stderr)
+        if path.exists():
+            yield from _read(path)
+
+
+def load_events(data_dir=DATA_DIR):
+    """Yield every logged event (nothing if no event has happened yet)."""
+    path = data_dir / EVENTS_FILE
+    if path.exists():
+        yield from _read(path)
