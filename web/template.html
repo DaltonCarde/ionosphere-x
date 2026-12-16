@@ -11,13 +11,14 @@
   --ground: #171719; --surface: #131217; --raised: #212023; --border: #222224; --rule: #1b1a1f; --control: #3a3a3e;
   --text: #ffffff; --muted: #8a8c92; --accent: #4a8ad6;
   --negative: #e5566f; --warning: #d9a441; --storm: #5cc3d6;
-  --sea: #101014; --land: #28272c; --coast: #3a393f; --night: rgba(0, 0, 0, 0.58); --coast-top: rgba(255, 255, 255, 0.5);
+  --sea: #101014; --land: #28272c; --coast: #3a393f; --night: rgba(0, 0, 0, 0.58); --coast-top: rgba(255, 255, 255, 0.5); --water-ink: #8fa3bd;
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
   --radius-card: 6px; --radius-control: 999px; --gap: 24px; --pad: 32px; --control-height: 34px;
   /* the page must open offline, so no web font: Public Sans when installed, else the system grotesk */
   --font: "Public Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* class display rules must not show hidden things */
 html { background: var(--ground); }
 body { margin: 0; font: 13px/1.5 var(--font); color: var(--text); background: var(--ground); }
 .num { font-variant-numeric: tabular-nums; }
@@ -91,7 +92,8 @@ button:active { transform: scale(0.97); }
 
 .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 .legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.steps { display: inline-flex; gap: 2px; }
+.steps { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.steps > span { display: inline-flex; align-items: center; gap: 4px; }
 .steps i, .sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
 .sw.gap { border: 1px dashed var(--muted); }
 .sw.ring { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid; }
@@ -111,6 +113,7 @@ button:active { transform: scale(0.97); }
 .r-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-share { margin-left: auto; font-size: 15px; }
 .r-sub { color: var(--muted); font-size: 13px; }
+.above { color: var(--negative); }
 .tag { flex: none; white-space: nowrap; font-size: 11px; font-weight: 500; line-height: 18px; padding: 0 7px; border-radius: 999px; }
 .dash { color: var(--muted); }
 
@@ -188,6 +191,7 @@ footer { color: var(--muted); font-size: 12px; padding: 28px var(--pad) 32px; ma
     <h1>Aircraft GPS health</h1>
     <p class="finding" id="finding"></p>
     <p class="notice" id="notice" hidden></p>
+    <p class="notice" id="stale" role="status" hidden></p>
   </div>
 
   <div class="scope-row">
@@ -262,9 +266,38 @@ const LABEL_TAG = {  // pale tint with ink of the same hue
   "Geomagnetic Storm": ["#162a2f", "#5cc3d6"], "Unclassified": ["#212023", "#8a8c92"]
 };
 const FLAGGED = new Set(["Localized Interference", "Solar Flare", "Geomagnetic Storm"]);
-const SHARE_STEPS = [[0.05, "#3d3c42", "under 5%"], [0.1, "#5e3540", "5-10%"], [0.2, "#8c3f50", "10-20%"],
-  [0.3, "#b84a5f", "20-30%"], [Infinity, "#e5566f", "30%+"]];  // one hue, stepping toward the negative colour
+const SHARE_STEPS = [[0.05, "#3d3c42", "<5"], [0.1, "#5e3540", "5–10"], [0.2, "#8c3f50", "10–20"],
+  [0.3, "#b84a5f", "20–30"], [Infinity, "#e5566f", "30+"]];  // one hue, stepping toward the negative colour
 const NO_LABEL = "#6e7076";
+// Zoomed-in landmarks: big cities and seas, hand-placed (coordinates rounded to 0.01 degree). Water first: fewer, bigger.
+const PLACES = [
+  ["Black Sea", 43.2, 34.6, "water"], ["Sea of Azov", 46.1, 36.7, "water"], ["Baltic Sea", 58.0, 20.0, "water"],
+  ["Gulf of Finland", 59.8, 26.5, "water"], ["Gulf of Bothnia", 62.5, 20.0, "water"], ["North Sea", 56.0, 3.5, "water"],
+  ["Mediterranean Sea", 33.8, 30.0, "water"], ["Aegean Sea", 38.5, 25.0, "water"], ["Adriatic Sea", 43.0, 15.5, "water"],
+  ["Bay of Biscay", 45.5, -4.0, "water"], ["Norwegian Sea", 68.5, 8.0, "water"], ["Barents Sea", 72.5, 35.0, "water"],
+  ["White Sea", 66.0, 38.0, "water"], ["Atlantic Ocean", 61.5, -27.0, "water"], ["Denmark Strait", 67.0, -26.0, "water"],
+  ["Gulf of Alaska", 57.5, -146.0, "water"], ["Beaufort Sea", 71.5, -148.0, "water"], ["Bering Sea", 60.0, -173.0, "water"],
+  ["Gulf of Mexico", 26.5, -86.0, "water"], ["Atlantic Ocean", 29.0, -77.5, "water"],
+  ["Stockholm", 59.33, 18.07], ["Helsinki", 60.17, 24.94], ["Tallinn", 59.44, 24.75], ["Riga", 56.95, 24.11],
+  ["Vilnius", 54.69, 25.28], ["Kaliningrad", 54.71, 20.51], ["Gdańsk", 54.35, 18.65], ["Copenhagen", 55.68, 12.57],
+  ["Saint Petersburg", 59.94, 30.31], ["Minsk", 53.90, 27.57],
+  ["Istanbul", 41.01, 28.98], ["Odesa", 46.48, 30.73], ["Sevastopol", 44.62, 33.53], ["Varna", 43.21, 27.91],
+  ["Constanța", 44.17, 28.63], ["Bucharest", 44.43, 26.10], ["Samsun", 41.29, 36.33], ["Trabzon", 41.00, 39.72],
+  ["Novorossiysk", 44.72, 37.77], ["Ankara", 39.93, 32.86], ["Kyiv", 50.45, 30.52], ["Rostov-on-Don", 47.24, 39.71],
+  ["Nicosia", 35.17, 33.36], ["Beirut", 33.89, 35.50], ["Tel Aviv", 32.09, 34.78], ["Damascus", 33.51, 36.29],
+  ["Amman", 31.95, 35.93], ["Cairo", 30.04, 31.24], ["Antalya", 36.90, 30.70], ["Adana", 37.00, 35.32],
+  ["Alexandria", 31.20, 29.92], ["Aleppo", 36.20, 37.16],
+  ["Reykjavík", 64.15, -21.94], ["Akureyri", 65.68, -18.09], ["Tórshavn", 62.01, -6.77],
+  ["Anchorage", 61.22, -149.90], ["Fairbanks", 64.84, -147.72], ["Juneau", 58.30, -134.42], ["Whitehorse", 60.72, -135.06],
+  ["Nome", 64.50, -165.41], ["Utqiaġvik", 71.29, -156.79], ["Valdez", 61.13, -146.35],
+  ["Tromsø", 69.65, 18.96], ["Kiruna", 67.86, 20.23], ["Bodø", 67.28, 14.40], ["Luleå", 65.58, 22.15],
+  ["Rovaniemi", 66.50, 25.73], ["Murmansk", 68.97, 33.08], ["Oulu", 65.01, 25.47], ["Hammerfest", 70.66, 23.68],
+  ["Frankfurt", 50.11, 8.68], ["Berlin", 52.52, 13.40], ["Paris", 48.86, 2.35], ["Amsterdam", 52.37, 4.90],
+  ["Brussels", 50.85, 4.35], ["Munich", 48.14, 11.58], ["Zürich", 47.38, 8.54], ["Prague", 50.08, 14.44],
+  ["Hamburg", 53.55, 9.99], ["London", 51.51, -0.13], ["Vienna", 48.21, 16.37], ["Milan", 45.46, 9.19],
+  ["Orlando", 28.54, -81.38], ["Tampa", 27.95, -82.46], ["Miami", 25.76, -80.19], ["Jacksonville", 30.33, -81.66],
+  ["Tallahassee", 30.44, -84.28], ["Havana", 23.11, -82.37], ["Savannah", 32.08, -81.09], ["Nassau", 25.05, -77.35]];
+const STALE_HOURS = 2;  // polls come every 26+ minutes: two hours without one means the poller stopped
 const SHORT = { "Eastern Mediterranean": "E. Med", "Iceland / N. Atlantic": "Iceland", "Northern Scandinavia": "N. Scand",
   "Central Europe": "C. Europe", "Central Florida": "C. Florida" };  // tab labels; the full name is in the list and tooltip
 const CAUSE_ROWS = [  // index into a causes entry after [h, r]; equipment last, drawn hollow because it is filtered out
@@ -321,6 +354,10 @@ function windowTotals() {  // one source for the strip, the finding and the list
   for (const [h, r, n, bad] of DATA.region_hours) if (inWindow(h)) { totals[r].n += n; totals[r].bad += bad; }
   return totals;
 }
+const loadedSpan = () => N >= 48 ? `${Math.round(N / 24)} days` : `${N} h`;
+const usual = DATA.regions.map(() => ({ n: 0, bad: 0 }));  // the whole loaded diary (up to 7 days), window included
+for (const [, r, n, bad] of DATA.region_hours) { usual[r].n += n; usual[r].bad += bad; }
+
 function windowCells() {
   const sums = new Map();
   for (const [h, lat, lon, n, bad] of DATA.cells) {
@@ -489,6 +526,23 @@ function drawBearings(f) {  // region views: name, scale bar and lat/lon at the 
     ctx.beginPath(); ctx.moveTo(f.w, y); ctx.lineTo(f.w - 6, y); ctx.stroke();
     label(deg(lat, "N", "S"), f.w - 9, y);
   }
+  // landmarks, skipped where they would cover the name, the scale bar, the edge labels or each other
+  const taken = [[0, 0, w + 24, 40], [0, by - 22, len + 32, f.h], [f.w - 52, 0, f.w, f.h], [0, f.h - 26, f.w, f.h]];
+  const free = (b) => b[0] >= 4 && b[1] >= 4 && b[2] <= f.w - 4 && b[3] <= f.h - 4
+    && !taken.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  ctx.textBaseline = "middle";
+  for (const [text, lat, lon, kind] of PLACES) {
+    const [x, y] = proj.to(lon, lat), water = kind === "water";
+    ctx.font = (water ? "italic 12px " : "12px ") + font;
+    const tw = ctx.measureText(text).width;
+    const box = water ? [x - tw / 2 - 3, y - 9, x + tw / 2 + 3, y + 9] : [x - 4, y - 9, x + 7 + tw + 3, y + 9];
+    if (!free(box)) continue;
+    taken.push(box);
+    ctx.textAlign = water ? "center" : "left";
+    ctx.fillStyle = water ? css("--water-ink") : css("--text");
+    if (!water) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill(); }
+    label(text, water ? x : x + 7, y);
+  }
   ctx.restore();
 }
 
@@ -557,11 +611,22 @@ function drawList(totals) {
     const line = el("span", undefined, { class: "r-line" });
     line.append(el("span", r.name, { class: "r-name" }), label ? tag(label) : el("span", "no label", { class: "dash" }),
       el("span", pct(t.bad, t.n), { class: "r-share num" + (t.n ? "" : " dash") }));
-    btn.append(line, el("span", `${r.why} · ${fmt(t.n)} sightings · ${fmt(t.bad)} degraded`, { class: "r-sub num" }));
+    const sub = el("span", `${r.why} · ${fmt(t.n)} sightings · ${fmt(t.bad)} degraded`, { class: "r-sub num" });
+    btn.append(line, sub, usualLine(t, usual[i]));
     btn.addEventListener("click", () => setView(r.name === state.view ? "World" : r.name));
     const li = el("li"); li.append(btn);
     return li;
   }));
+}
+
+function usualLine(t, u) {  // is this window's share out of the ordinary for this region?
+  if (N <= state.win) return "";  // the diary is no longer than the window: "usually" would repeat the same number
+  const line = el("span", `usually ${pct(u.bad, u.n)} over ${loadedSpan()}`, { class: "r-sub num" });
+  if (t.n && u.n && u.bad && t.bad >= 10) {
+    const ratio = (t.bad / t.n) / (u.bad / u.n);
+    if (ratio >= 1.5) line.append(" · ", el("span", `${ratio.toFixed(1)}× usual`, { class: "above" }));
+  }
+  return line;
 }
 
 function drawStrip(totals) {
@@ -674,11 +739,15 @@ function drawViews() {
 }
 
 function drawLegend() {
-  const legend = $("legend"), steps = el("span", undefined, { class: "steps", "aria-hidden": "true" });
-  for (const [, color] of SHARE_STEPS) steps.append(el("i", undefined, { style: `background:${color}` }));
+  const legend = $("legend"), steps = el("span", undefined, { class: "steps" });
+  for (const [, color, text] of SHARE_STEPS) {
+    const step = el("span");
+    step.append(el("i", undefined, { style: `background:${color}`, "aria-hidden": "true" }), text);
+    steps.append(step);
+  }
   const item = (...parts) => { const s = el("span"); s.append(...parts); return s; };
   const items = [
-    item(steps, `degraded share, under 5% to ${SHARE_STEPS[SHARE_STEPS.length - 1][2]}`),
+    item(steps, "% of sightings degraded"),
     item(el("span", undefined, { class: "sw gap", "aria-hidden": "true" }), `fewer than ${DATA.min_planes} sightings: no coverage`),
     item(el("span", undefined, { class: "sw night", "aria-hidden": "true" }), "night"),
     item(el("span", undefined, { class: "sw ring", "aria-hidden": "true", style: `border-color:${css("--warning")}` }), "sun overhead")
@@ -801,6 +870,14 @@ $("scope").textContent = `${DATA.regions.length} watched regions`;
 $("built").textContent = `Built ${DATA.built} from ${fmt(DATA.polls.length)} polls`
   + (N ? `, ${hourText(0)} to ${hourText(N - 1)}` : ", no diary yet");
 if (DATA.notice) { $("notice").textContent = DATA.notice; $("notice").hidden = false; }
+function checkStale() {  // a stopped poller must not pass for a live map (the demo is old on purpose)
+  const last = DATA.polls.length && !DATA.notice ? Date.parse(DATA.polls[DATA.polls.length - 1].t) : NaN;
+  const hoursAgo = (Date.now() - last) / 3600e3, box = $("stale");
+  box.hidden = !(hoursAgo > STALE_HOURS);
+  if (!box.hidden) box.textContent = `Last poll ${hoursAgo < 48 ? Math.floor(hoursAgo) + " h" : Math.floor(hoursAgo / 24) + " days"} ago:`
+    + " the poller may have stopped, so this map is not live.";
+}
+checkStale(); setInterval(checkStale, 60000);
 $("hour").max = Math.max(N - 1, 0);
 $("hour").addEventListener("input", (e) => { state.hour = Number(e.target.value); update(); });
 for (const b of $("window").children) b.addEventListener("click", () => { state.win = Number(b.dataset.win); setView(state.view); });

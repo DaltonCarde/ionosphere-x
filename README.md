@@ -70,7 +70,8 @@ Open `data/map.html` in any browser (double-click it). It is one self-contained 
 - **Heatmap:** 1-degree squares stepping from gray to red by the share of degraded sightings. Squares with fewer than 5 sightings (one plane in one poll) are dashed gray: no coverage, not a clean sky. Region circles take the color of their latest label, and flagged ones pulse.
 - **Night side:** the half of the Earth in darkness at the selected hour is shaded with a soft twilight edge, and the point under the sun is marked with a dashed path for the next 6 hours, so you can see why a flare only hits sunlit regions and which ones it will reach next.
 - **Causes:** a card splits the degraded sightings in the window by the label their region had at that poll (solar flare, local interference, storm, no event), with planes on the equipment list counted apart. A link jumps to the worst hour in the window.
-- **Views and time:** a World view plus one zoom button per region (zoomed in, the squares turn see-through with the coastline drawn over them, and the map shows the region name, a scale bar and latitude/longitude at the edges); a time slider, a 6 h / 24 h / 7 day window, and Play. A region list beside the map repeats the numbers as text. Hover or tap for details. Pulses, fades and Play switch off if your system asks for reduced motion.
+- **Views and time:** a World view plus one zoom button per region (zoomed in, the squares turn see-through with the coastline drawn over them, and the map shows the region name, big cities, seas, a scale bar and latitude/longitude at the edges); a time slider, a 6 h / 24 h / 7 day window, and Play. A region list beside the map repeats the numbers as text, with each region's usual level over the whole diary and a red "2.1× usual" when the window runs well above it. Hover or tap for details. Pulses, fades and Play switch off if your system asks for reduced motion.
+- **Old data warning:** if the last poll is more than 2 hours old, an amber line says the map is not live, so a stopped poller can't pass for a quiet sky.
 - **Share and keys:** Export PNG saves the map with a caption; Copy summary copies the one-line finding with the X-ray and Kp numbers. Left and Right arrows step one hour, Space plays or pauses, Esc returns to the World view.
 - **Event timeline:** the X-ray peak and Kp over time, then one row per region with a colored block for every event in `data/events.jsonl`. Click a block to jump the map there.
 - **Privacy:** the page only holds squares and region totals, never plane ids or call signs.
@@ -85,7 +86,7 @@ Known interference hotspots (Baltic, Black Sea, Eastern Mediterranean), aurora z
 
 - **Aircraft:** [adsb.lol](https://adsb.lol), community-run, data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keyless use is limited to 500 requests a day per IP, so the poller refuses to poll faster than that budget allows.
 - **Space weather:** [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/) JSON feeds (US government, public domain): GOES X-ray flux and the planetary Kp index.
-- **Map outline:** [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain), rounded to 0.01 degree in `web/land.json`.
+- **Map outline:** [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain), rounded to 0.01 degree in `web/land.json`. City and sea label positions are hand-placed in `web/template.html`.
 
 Coverage depends on volunteer receivers, so a region with few planes is a gap in coverage, not proof that the sky is clean.
 
