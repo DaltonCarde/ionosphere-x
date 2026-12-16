@@ -1,0 +1,10 @@
+[
+  {"name": "Baltic", "lat": 55.5, "lon": 19.5, "why": "interference hotspot"},
+  {"name": "Black Sea", "lat": 44.0, "lon": 34.0, "why": "interference hotspot"},
+  {"name": "Eastern Mediterranean", "lat": 34.0, "lon": 34.5, "why": "interference hotspot"},
+  {"name": "Iceland / N. Atlantic", "lat": 64.0, "lon": -20.0, "why": "aurora zone"},
+  {"name": "Alaska", "lat": 64.8, "lon": -147.7, "why": "aurora zone"},
+  {"name": "Northern Scandinavia", "lat": 68.0, "lon": 20.0, "why": "aurora zone"},
+  {"name": "Central Europe", "lat": 50.0, "lon": 8.6, "why": "quiet control"},
+  {"name": "Central Florida", "lat": 28.5, "lon": -81.4, "why": "quiet control"}
+]

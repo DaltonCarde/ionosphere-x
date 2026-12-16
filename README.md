@@ -88,7 +88,15 @@ Open `data/map.html` in any browser (double-click it). It is one self-contained 
 
 ## Watched regions
 
-Known interference hotspots (Baltic, Black Sea, Eastern Mediterranean), aurora zones (Iceland, Alaska, northern Scandinavia), and quiet control regions (Central Europe, Central Florida). Each one is a 250 nm circle, the largest the API allows. The list lives in `ionosphere_x/regions.py`.
+Known interference hotspots (Baltic, Black Sea, Eastern Mediterranean), aurora zones (Iceland, Alaska, northern Scandinavia), and quiet control regions (Central Europe, Central Florida). Each one is a 250 nm circle, the largest the API allows.
+
+The list lives in [`ionosphere_x/regions.json`](ionosphere_x/regions.json). To watch another place, add one line:
+
+```json
+{"name": "Taiwan Strait", "lat": 24.0, "lon": 119.5, "why": "interference hotspot"}
+```
+
+`why` must be `interference hotspot`, `aurora zone` or `quiet control`. Hotspots matter to the labels: drops there never count as proof of a solar flare or storm. The file is checked on every run, and a mistake (a misspelled `why`, a name used twice, a latitude past 90) stops with a message naming the region. More regions mean more requests per poll, so the shortest `--every` interval grows to stay inside the free daily limit.
 
 ## Data sources and credits
 

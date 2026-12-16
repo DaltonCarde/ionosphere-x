@@ -64,7 +64,8 @@ ionosphere_x/
   process.py   pure functions: usable, degraded, region summary, flare class
   classify.py  pure functions: sun elevation, 30-min X-ray peak, region labels
   history.py   the diary: save/load data/YYYY-MM-DD.jsonl, append/read data/events.jsonl
-  regions.py   the watched regions (no network code, so the map can use them)
+  regions.py   reads and checks the watched regions (no network code, so the map can use them)
+  regions.json the watched regions: name, center and why, one line each
   webmap.py    builds data/map.html from the diary; never imports fetch.py
   demo.py      simulated day (Black Sea jamming + M2.7 flare) for --demo
   poll.py      command line: regions, quota budget, text report with labels, saves the diary

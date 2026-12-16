@@ -1,12 +1,14 @@
 """Offline self-tests (no network). Run: python -m unittest discover tests"""
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
-from ionosphere_x import fetch, history, poll, process
+from ionosphere_x import classify, demo, fetch, history, poll, process, regions
 
 
 def plane(**kw):
@@ -129,6 +131,48 @@ class Limits(unittest.TestCase):
     def test_poll_interval_fits_daily_budget(self):
         self.assertEqual(poll.min_interval_minutes(8), 26)  # 8 regions * 1440/26 = 443 requests/day
         self.assertLessEqual(len(poll.REGIONS) * 24 * 60 / poll.min_interval_minutes(len(poll.REGIONS)), poll.DAILY_BUDGET)
+
+
+class RegionsFile(unittest.TestCase):
+    GOOD = {"name": "Taiwan Strait", "lat": 24.0, "lon": 119.5, "why": "interference hotspot"}
+
+    def load(self, entries):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "regions.json"
+            path.write_text(entries if isinstance(entries, str) else json.dumps(entries), encoding="utf-8")
+            return regions.load_regions(path)
+
+    def test_shipped_file_has_the_eight_regions(self):
+        self.assertEqual([r[0] for r in regions.REGIONS], ["Baltic", "Black Sea", "Eastern Mediterranean",
+                         "Iceland / N. Atlantic", "Alaska", "Northern Scandinavia", "Central Europe", "Central Florida"])
+        self.assertIn(classify.HOTSPOT, regions.KINDS)  # the kind that changes labels must be accepted
+
+    def test_a_good_entry_loads(self):
+        self.assertEqual(self.load([self.GOOD]), [("Taiwan Strait", 24.0, 119.5, "interference hotspot")])
+
+    def test_bad_entries_name_the_problem(self):
+        cases = [
+            ([{**self.GOOD, "why": "interference hot spot"}], "why must be one of"),  # a typo would skip the hotspot rule
+            ([self.GOOD, self.GOOD], "used twice"),
+            ([{**self.GOOD, "lat": 91}], "lat must be -90 to 90"),
+            ([{**self.GOOD, "lon": "119.5"}], "must be numbers"),
+            ([{**self.GOOD, "lat": True}], "must be numbers"),
+            ([{k: v for k, v in self.GOOD.items() if k != "why"}], "exactly these fields"),
+            ([{**self.GOOD, "name": " "}], "name must be some text"),
+            ([], "non-empty list"),
+            ("[{,}]", "not valid JSON"),
+        ]
+        for entries, message in cases:
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.load(entries)
+
+    def test_an_added_region_leaves_the_demo_day_unchanged(self):
+        before, _ = demo.simulate()
+        extra = regions.REGIONS + [("Taiwan Strait", 24.0, 119.5, "interference hotspot")]
+        with mock.patch.object(demo, "REGIONS", extra):
+            after, _ = demo.simulate()
+        self.assertTrue(any(s["region"] == "Taiwan Strait" for s in after))
+        self.assertEqual([s for s in after if s["region"] != "Taiwan Strait"], before)  # same planes, same labels
 
 
 if __name__ == "__main__":

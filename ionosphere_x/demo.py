@@ -48,6 +48,7 @@ def simulate(seed=7):
     """Return (snapshots, events) in the same shape poll.py saves to the diary."""
     rng = random.Random(seed)
     box_rng = random.Random(seed + 1)  # its own dice, so adding boxes leaves every other plane where it was
+    added_rng = random.Random(seed + 2)  # same for regions added to regions.json: the demo day stays the same
     snapshots, events = [], []
     for k in range(POLLS):
         when = START + timedelta(minutes=POLL_MIN * k)
@@ -56,19 +57,20 @@ def simulate(seed=7):
         kp = 2.0 + (k % 16) / 16  # quiet, gently wobbling
         summaries = []
         for name, lat, lon, why in REGIONS:
+            dice = rng if name in DAY_PLANES else added_rng
             sunlit = classify.sun_elevation(lat, lon, when) > 0
             flare_hit = FLARE_HIT if sunlit and peak >= classify.FLARE_FLUX else 0
 
-            def bad(p_lat, p_lon, flare_hit=flare_hit):  # does this plane lose GPS right now?
+            def bad(p_lat, p_lon, flare_hit=flare_hit, dice=dice):  # does this plane lose GPS right now?
                 chance = NOISE + flare_hit
                 for j_lat, j_lon, j_nm, share, h0, h1 in JAMMERS:
                     near = process.distance_nm({"lat": p_lat, "lon": p_lon}, {"lat": j_lat, "lon": j_lon}) <= j_nm
                     if near and h0 <= when.hour < h1:
                         chance = max(chance, share)
-                return rng.random() < chance
+                return dice.random() < chance
 
-            count = round(DAY_PLANES[name] * (1 if sunlit else 0.45))  # fewer flights at night
-            aircraft = [plane(rng, f"demo{n:05d}", lat, lon, bad) for n in range(count)]
+            count = round(DAY_PLANES.get(name, 100) * (1 if sunlit else 0.45))  # fewer at night; 100 for added regions
+            aircraft = [plane(dice, f"demo{n:05d}", lat, lon, bad) for n in range(count)]
             aircraft += [plane(box_rng, f"box-{name[:3].lower()}{i}", lat, lon, lambda *_: True)
                          for i in range(BROKEN_BOXES.get(name, 0))]
             summaries.append((name, lat, lon, why, process.summarize_region(aircraft)))
