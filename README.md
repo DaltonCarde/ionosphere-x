@@ -2,9 +2,9 @@
 
 **Live GPS-health radar for the world's airspace, lined up against space weather.**
 
-Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Next it sorts real drops into **space weather** or **local interference**.
+Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Then it labels each region **Solar Flare**, **Geomagnetic Storm**, **Localized Interference** or **Normal**.
 
-> Status: Phase 2. Poller, diary, per-plane baselines and neighbor checks work; the classifier and the map are next. See [PRD.md](PRD.md).
+> Status: Phase 3. Poller, diary, per-plane baselines, neighbor checks and the classifier work; the map is next. See [PRD.md](PRD.md).
 
 ## Quick start
 
@@ -26,7 +26,8 @@ An adsb.lol key is optional. If you have one, put it in the `ADSBLOL_API_KEY` en
 | Processor | `ionosphere_x/process.py` | Keeps fresh, direct ADS-B positions; marks GPS as degraded when `NIC < 7` or `NACp < 8`; turns X-ray flux into a flare class (A/B/C/M/X) |
 | Neighbors and baselines | `ionosphere_x/process.py` | Labels each low plane by the planes within 50 nm: **shared** (2+ neighbors low too), **lone** (neighbors fine) or **no neighbors** (coverage gap). A plane that is lone-low in at least 80% of 3+ sightings over 7 days is **equipment** and left out |
 | Diary | `ionosphere_x/history.py` | Appends each region snapshot to `data/YYYY-MM-DD.jsonl` (git-ignored; no call signs) and reads the last 7 days back |
-| Output | `ionosphere_x/poll.py` | Polls each region, prints a report, saves the diary, and stays inside the free daily quota |
+| Classifier | `ionosphere_x/classify.py` | Labels each region from its confirmed drops, the 30-minute peak X-ray, Kp, whether the sun is up there, and what the other regions show (rules below) |
+| Output | `ionosphere_x/poll.py` | Polls each region, prints a report, saves the diary and `data/events.jsonl` (every non-Normal label), and stays inside the free daily quota |
 
 ## Reading the report
 
@@ -36,8 +37,21 @@ An adsb.lol key is optional. If you have one, put it in the `ADSBLOL_API_KEY` en
 | Degraded / Share | Planes with `NIC < 7` or `NACp < 8`, and their share |
 | Confirmed | Degraded planes with at least 2 low neighbors within 50 nm, minus known equipment planes: the number to trust |
 | Equip | Degraded planes the diary already knows as broken boxes |
+| Label | The region's classification (rules below) |
 
 The equipment list needs history, so it stays near empty for the first day or so of polling. At night, few planes fly over some hotspots, so many drops are **no neighbors**: that means "can't tell", not "fine".
+
+### Labels
+
+| # | Label | When (first match wins) |
+|---|-------|------|
+| 0 | **Normal** | Fewer than 3 confirmed drops in the region |
+| - | **Unclassified** | Drops, but NOAA space weather could not be read: no guessing |
+| 1 | **Solar Flare** | Peak X-ray M1.0 or higher in the last 30 min, the sun is up over the region's center, and a daylit region that is *not* a jamming hotspot has drops too |
+| 2 | **Geomagnetic Storm** | Kp 6 or higher, the region is at 55 degrees latitude or more, and a high-latitude region that is *not* a jamming hotspot has drops too |
+| 3 | **Localized Interference** | Any other drops: space weather is quiet, or it doesn't fit this place and time (an M flare while the region is in darkness) |
+
+The *not a jamming hotspot* check matters: the Black Sea and Eastern Mediterranean are jammed almost daily, and without it that jamming would be blamed on the sun whenever a flare happens. Real flares and storms hit wide areas, so they also show up in aurora zones or control regions. Solar Flare and Geomagnetic Storm are rare, so expect Normal and Localized Interference most days.
 
 ## Watched regions
 
@@ -53,8 +67,8 @@ Coverage depends on volunteer receivers, so a region with few planes is a gap in
 ## Roadmap
 
 1. Phase 1: poller and text report (done)
-2. Phase 2: save snapshots, per-plane baselines, neighbor comparison (now)
-3. Phase 3: space weather vs. interference classifier
+2. Phase 2: save snapshots, per-plane baselines, neighbor comparison (done)
+3. Phase 3: space weather vs. interference classifier with an event log (now)
 4. Phase 4: local web map with a heatmap and live alerts
 
 ## License

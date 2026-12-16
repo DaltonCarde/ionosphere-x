@@ -1,4 +1,5 @@
-"""The plane diary: one JSON line per region per poll, in data/YYYY-MM-DD.jsonl (git-ignored)."""
+"""The plane diary: one JSON line per region per poll, in data/YYYY-MM-DD.jsonl (git-ignored),
+plus data/events.jsonl with every non-Normal label."""
 import json
 import sys
 from datetime import datetime, timedelta, timezone
@@ -8,15 +9,27 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 BASELINE_DAYS = 7  # how far back a plane's history counts
 
 
-def save(snapshot, data_dir=DATA_DIR):
-    """Append one region snapshot ({'time': ISO UTC, 'region', 'planes', ...}) to that day's file."""
-    data_dir.mkdir(exist_ok=True)
-    with open(data_dir / f"{snapshot['time'][:10]}.jsonl", "a+b") as f:
+EVENTS_FILE = "events.jsonl"  # only the non-Normal labels: small enough to read by eye
+
+
+def _append(path, record):
+    path.parent.mkdir(exist_ok=True)
+    with open(path, "a+b") as f:
         if f.seek(0, 2):  # file not empty: make sure a half-written last line can't swallow this one
             f.seek(-1, 2)
             if f.read(1) != b"\n":
                 f.write(b"\n")
-        f.write((json.dumps(snapshot, separators=(",", ":")) + "\n").encode("utf-8"))
+        f.write((json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8"))
+
+
+def save(snapshot, data_dir=DATA_DIR):
+    """Append one region snapshot ({'time': ISO UTC, 'region', 'planes', ...}) to that day's file."""
+    _append(data_dir / f"{snapshot['time'][:10]}.jsonl", snapshot)
+
+
+def log_event(event, data_dir=DATA_DIR):
+    """Append one labeled event ({'time', 'region', 'label', ...}) to the event log."""
+    _append(data_dir / EVENTS_FILE, event)
 
 
 def load(days=BASELINE_DAYS, data_dir=DATA_DIR, today=None):

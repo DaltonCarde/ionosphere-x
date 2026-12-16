@@ -32,19 +32,29 @@ A local-first, open-source tool that:
 - **Degraded:** `NIC < 7` (containment radius 0.2 nm or more) or `NACp < 8` (error 0.05 nm or more).
 - **Flare class:** from 0.1-0.8 nm flux: A < 1e-7 <= B < 1e-6 <= C < 1e-5 <= M < 1e-4 <= X.
 
-## Classification (Phase 3)
-| Pattern | Label |
-|---------|-------|
-| One plane low over and over, neighbors fine | Plane equipment (filtered out) |
-| Many planes in one region low, other regions fine, space weather quiet | Local interference |
-| Low readings across the daylit side during an M/X flare | Solar (flare) |
-| Low readings at high latitudes while Kp >= 6 | Geomagnetic (aurora zone) |
+## Classification (Phase 3, built)
+Each poll, every region gets one label (`ionosphere_x/classify.py`). Plane equipment is already removed by the baseline filter below.
+
+| # | Label | When (first match wins) |
+|---|-------|------|
+| 0 | **Normal** | Fewer than 3 confirmed drops in the region |
+| - | **Unclassified** | Drops, but NOAA space weather could not be read: no guessing |
+| 1 | **Solar Flare** | Peak X-ray M1.0 or higher in the last 30 min, the sun is up over the region's center, and a daylit region that is *not* a jamming hotspot has drops too |
+| 2 | **Geomagnetic Storm** | Kp 6 or higher, the region is at 55 degrees latitude or more, and a high-latitude region that is *not* a jamming hotspot has drops too |
+| 3 | **Localized Interference** | Any other drops: space weather is quiet, or it doesn't fit this place and time (an M flare while the region is in darkness) |
+
+- **Hotspot check:** a space-weather label needs drops outside the jamming hotspots too, so everyday Black Sea / Eastern Mediterranean jamming during a flare stays Localized Interference.
+- **Peak, not latest:** the flare test uses the highest 0.1-0.8 nm flux in the last 30 min, so a flare between two polls isn't missed.
+- **Daylight:** sun elevation above 0 at the region's center (NOAA solar-position formulas, stdlib `math`).
+- **Order:** if a flare and a storm overlap in a daylit high-latitude region, Solar Flare wins.
+- **Event log:** every non-Normal label is appended to `data/events.jsonl`; each diary line also carries its label.
+- Known limit: 55 degrees is geographic latitude, a stand-in for the magnetic latitude where aurora really happens.
 
 ## Baseline filtering (Phase 2, built)
 - **Diary:** every poll appends one JSON line per region to `data/YYYY-MM-DD.jsonl`: time, X-ray class, Kp, and each usable plane's `hex`, position, altitude, `nic`, `nac_p` (no call signs). Roughly 30 KB a poll at night, a few MB a day.
 - **Neighbor label** (same poll, within 50 nm) for each degraded plane: **shared** if at least 2 neighbors are degraded too, **lone** if not, **no neighbors** if fewer than 2 planes are nearby (a coverage gap).
 - **Equipment:** over the last 7 days, a plane with at least 3 sightings that was *lone*-low in at least 80% of them. "Low while everyone nearby is fine" is a broken box; "low while everyone nearby is low" (a daily route through jamming) never counts.
-- **Confirmed** = shared drops from planes not on the equipment list. This is the number Phase 3 will classify.
+- **Confirmed** = shared drops from planes not on the equipment list. This is the number the classifier uses.
 - Known limit: a neighbor that is itself a known equipment plane still counts as low. It only matters if two broken boxes fly within 50 nm of a third low plane.
 
 ## Architecture
@@ -52,8 +62,9 @@ A local-first, open-source tool that:
 ionosphere_x/
   fetch.py     internet only: adsb.lol + NOAA, quota-aware
   process.py   pure functions: usable, degraded, region summary, flare class
-  history.py   the diary: save/load data/YYYY-MM-DD.jsonl
-  poll.py      command line: regions, quota budget, text report, saves the diary
+  classify.py  pure functions: sun elevation, 30-min X-ray peak, region labels
+  history.py   the diary: save/load data/YYYY-MM-DD.jsonl, append data/events.jsonl
+  poll.py      command line: regions, quota budget, text report with labels, saves the diary
 tests/         offline tests (no network)
 data/          the diary (git-ignored)
 web/           local map (Phase 4)
@@ -62,7 +73,7 @@ web/           local map (Phase 4)
 ## Phases
 1. **Poller + report** (done)
 2. **History:** save snapshots, per-plane baselines, neighbor comparison (done)
-3. **Classifier:** the table above, with an event log
+3. **Classifier:** the table above, with an event log (done)
 4. **Map:** local web page, heatmap grid, live alerts
 
 ## Success
@@ -78,4 +89,5 @@ web/           local map (Phase 4)
 ## Open questions
 - ~~Is the daily archive small enough to build baselines from?~~ No: about 3.3 GB a day for the whole world. Our own diary is enough.
 - Are 50 nm and 2 neighbors right? Revisit once a week of diary exists.
+- Is 3 confirmed drops too strict when night-time coverage is thin? Revisit with the same week of diary.
 - Should the map be a static HTML file or a small local server?
