@@ -1,5 +1,7 @@
 # Ionosphere-X
 
+[![tests](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml/badge.svg)](https://github.com/DaltonCarde/ionosphere-x/actions/workflows/tests.yml)
+
 **Live GPS-health radar for the world's airspace, lined up against space weather.**
 
 Airliners broadcast how sure they are of their own GPS position (`NIC` and `NACp`) many times a second. When GPS gets jammed, or when a solar storm scrambles the upper atmosphere, those numbers drop. Ionosphere-X watches those numbers in hotspot regions around the world, puts live NOAA space weather next to them, keeps a diary of every poll, and checks each drop against the plane's own history and its neighbors, so a broken GPS box on one plane isn't mistaken for jamming. Then it labels each region **Solar Flare**, **Geomagnetic Storm**, **Localized Interference** or **Normal**.
